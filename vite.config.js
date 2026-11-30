@@ -6,5 +6,5 @@ import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  plugins: [tanstackStart(), nitro({ preset: "vercel" }), react()],
+  plugins: [tanstackStart(), nitro({ preset: "vercel", traceDeps: ["firebase-admin"] }), react()],
 });
