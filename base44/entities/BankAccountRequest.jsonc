@@ -1,0 +1,202 @@
+{
+  "name": "BankAccountRequest",
+  "type": "object",
+  "description": "A client's application for a crypto-friendly bank account: the application details, identity document and source-of-funds evidence, and the account the desk opens once a suitable bank is found.",
+  "properties": {
+    "client_email": {
+      "type": "string",
+      "description": "Client the application belongs to"
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Display name of the client"
+    },
+    "full_name": {
+      "type": "string",
+      "description": "Full legal name to open the account in"
+    },
+    "email": {
+      "type": "string",
+      "description": "Contact email given on the application"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Contact phone number given on the application, with its international dialing code"
+    },
+    "country": {
+      "type": "string",
+      "description": "ISO country of residence, which decides whether the account is issued with an IBAN or with an account number and BIC/SWIFT"
+    },
+    "citizenship": {
+      "type": "string",
+      "description": "ISO country of citizenship declared on the application"
+    },
+    "occupation": {
+      "type": "string",
+      "description": "Declared occupation"
+    },
+    "balance_range": {
+      "type": "string",
+      "description": "Range of funds the client expects to hold with the bank",
+      "enum": [
+        "under_50k",
+        "50k_250k",
+        "250k_1m",
+        "1m_5m",
+        "over_5m"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "yellow",
+        "green"
+      ],
+      "default": "under_50k"
+    },
+    "source_of_funds": {
+      "type": "string",
+      "description": "Where the funds come from, as declared by the client"
+    },
+    "document_type": {
+      "type": "string",
+      "description": "Which identity document was attached",
+      "enum": [
+        "passport",
+        "national_id",
+        "driving_licence",
+        "proof_of_address"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray",
+        "green"
+      ],
+      "default": "passport"
+    },
+    "document_uri": {
+      "type": "string",
+      "description": "Private storage URI of the uploaded identity document"
+    },
+    "document_name": {
+      "type": "string",
+      "description": "File name of the uploaded identity document"
+    },
+    "funds_uri": {
+      "type": "string",
+      "description": "Private storage URI of the uploaded source-of-funds document"
+    },
+    "funds_name": {
+      "type": "string",
+      "description": "File name of the uploaded source-of-funds document"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Anything else the client told the desk"
+    },
+    "status": {
+      "type": "string",
+      "description": "State of the application: searching while the desk looks for a suitable bank, approved once the account is open",
+      "enum": [
+        "searching",
+        "approved",
+        "declined"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "searching"
+    },
+    "bank_name": {
+      "type": "string",
+      "description": "Bank that opened the account. Empty while a suitable bank is being searched."
+    },
+    "account_holder": {
+      "type": "string",
+      "description": "Name the opened account is held in"
+    },
+    "account_number": {
+      "type": "string",
+      "description": "Account number, for countries that do not use an IBAN"
+    },
+    "sort_code": {
+      "type": "string",
+      "description": "Sort code, where the country uses one"
+    },
+    "iban": {
+      "type": "string",
+      "description": "IBAN, for countries that issue one"
+    },
+    "bic_swift": {
+      "type": "string",
+      "description": "BIC / SWIFT code of the opened account"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency of the opened account",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP"
+      ],
+      "enumColors": [
+        "blue",
+        "blue",
+        "blue"
+      ],
+      "default": "USD"
+    },
+    "reference": {
+      "type": "string",
+      "description": "Application reference, e.g. BR-4F2A19"
+    },
+    "reviewed_by": {
+      "type": "string",
+      "description": "Staff member who last changed the application"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "description": "When the application was last changed"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "client_email",
+    "full_name",
+    "country"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

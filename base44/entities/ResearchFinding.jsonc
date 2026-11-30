@@ -1,0 +1,108 @@
+{
+  "name": "ResearchFinding",
+  "type": "object",
+  "description": "A finding recorded on a case, always tagged with the strength of the evidence behind it.",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this finding belongs to"
+    },
+    "case_reference": {
+      "type": "string",
+      "description": "Case reference, for lists"
+    },
+    "client_email": {
+      "type": "string",
+      "description": "Owner of the case"
+    },
+    "title": {
+      "type": "string",
+      "description": "Short finding title"
+    },
+    "category": {
+      "type": "string",
+      "description": "Strength of the finding",
+      "enum": [
+        "client_reported",
+        "documented",
+        "verified",
+        "confirmed_recovery"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "green"
+      ],
+      "default": "client_reported"
+    },
+    "summary": {
+      "type": "string",
+      "description": "What the finding shows"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Amount the finding relates to, in the case currency"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency code"
+    },
+    "evidence_document_ids": {
+      "type": "array",
+      "description": "Documents supporting the finding. Required for verified and confirmed findings.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence_note": {
+      "type": "string",
+      "description": "Description of the evidence on file"
+    },
+    "verified_by": {
+      "type": "string",
+      "description": "Staff member who verified the finding"
+    },
+    "verified_date": {
+      "type": "string",
+      "description": "Date the finding was verified",
+      "format": "date"
+    },
+    "client_visible": {
+      "type": "boolean",
+      "description": "Whether the client sees this finding",
+      "default": true
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "case_id",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

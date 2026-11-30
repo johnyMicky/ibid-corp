@@ -1,0 +1,128 @@
+{
+  "name": "PersonalWalletAddress",
+  "type": "object",
+  "description": "A verified personal wallet belonging to a client profile, independent of research cases. Public addresses only: never a private key, seed phrase or payment destination.",
+  "properties": {
+    "client_email": {
+      "type": "string",
+      "description": "Client profile the wallet belongs to"
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Display name of the client, for lists"
+    },
+    "asset": {
+      "type": "string",
+      "description": "Cryptocurrency held by the wallet",
+      "enum": [
+        "BTC",
+        "ETH",
+        "USDT"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "green"
+      ],
+      "default": "BTC"
+    },
+    "network": {
+      "type": "string",
+      "description": "Blockchain network of the address",
+      "enum": [
+        "bitcoin",
+        "ethereum",
+        "tron",
+        "bsc"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "red",
+        "blue"
+      ],
+      "default": "bitcoin"
+    },
+    "address": {
+      "type": "string",
+      "description": "Public address, validated against the selected network"
+    },
+    "label": {
+      "type": "string",
+      "description": "Short label shown in the interface"
+    },
+    "ownership_status": {
+      "type": "string",
+      "description": "How far client ownership has been confirmed. Only verified addresses are shown to the client as their wallet.",
+      "enum": [
+        "unverified",
+        "pending",
+        "verified"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green"
+      ],
+      "default": "unverified"
+    },
+    "evidence": {
+      "type": "string",
+      "description": "Supporting evidence of ownership: statement, signed confirmation or verification reference"
+    },
+    "added_date": {
+      "type": "string",
+      "description": "Date the address was recorded",
+      "format": "date"
+    },
+    "verified_by": {
+      "type": "string",
+      "description": "Staff member who confirmed client ownership"
+    },
+    "verified_at": {
+      "type": "string",
+      "description": "When ownership was confirmed"
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Staff member who last changed the record"
+    },
+    "archived": {
+      "type": "boolean",
+      "description": "Archived addresses are kept for the audit trail and hidden from the client",
+      "default": false
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record: a non-payable placeholder, never verified",
+      "default": false
+    }
+  },
+  "required": [
+    "client_email",
+    "asset",
+    "address"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

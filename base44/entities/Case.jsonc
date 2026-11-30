@@ -1,0 +1,177 @@
+{
+  "name": "Case",
+  "type": "object",
+  "description": "Client matters handled by the research team. The single record behind both the client portal and the administration case file.",
+  "properties": {
+    "reference": {
+      "type": "string",
+      "description": "Unique case reference, e.g. RC-2026-0148"
+    },
+    "title": {
+      "type": "string",
+      "description": "Short case title shown in lists"
+    },
+    "description": {
+      "type": "string",
+      "description": "What the client asked us to investigate"
+    },
+    "country": {
+      "type": "string",
+      "description": "Country or jurisdiction of the matter"
+    },
+    "status": {
+      "type": "string",
+      "description": "Current stage of the matter",
+      "enum": [
+        "new",
+        "assessment",
+        "awaiting_documents",
+        "document_review",
+        "investigation",
+        "tracing",
+        "report_preparation",
+        "completed",
+        "closed"
+      ],
+      "enumColors": [
+        "blue",
+        "blue",
+        "yellow",
+        "yellow",
+        "purple",
+        "purple",
+        "purple",
+        "green",
+        "gray"
+      ]
+    },
+    "risk_level": {
+      "type": "string",
+      "description": "Assessed risk level of the matter, shown on the client file",
+      "enum": [
+        "high",
+        "medium",
+        "low",
+        "no_risk"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "no_risk"
+    },
+    "stage": {
+      "type": "string",
+      "description": "Legacy free-text stage label, kept for the public case card"
+    },
+    "platform": {
+      "type": "string",
+      "description": "Scheme or platform under review"
+    },
+    "value": {
+      "type": "string",
+      "description": "Legacy display value, kept for the public case card"
+    },
+    "progress": {
+      "type": "number",
+      "description": "Investigation progress, 0 to 100"
+    },
+    "latest_update": {
+      "type": "string",
+      "description": "Most recent update shown to the client"
+    },
+    "findings_summary": {
+      "type": "string",
+      "description": "Client-visible summary of the findings so far"
+    },
+    "client_notes": {
+      "type": "string",
+      "description": "Notes the client is allowed to read"
+    },
+    "internal_notes": {
+      "type": "string",
+      "description": "Staff-only notes. Never returned to a client session."
+    },
+    "client_email": {
+      "type": "string",
+      "description": "Email of the client the file belongs to"
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Display name of the client"
+    },
+    "agent": {
+      "type": "string",
+      "description": "Named case agent handling the file"
+    },
+    "agent_email": {
+      "type": "string",
+      "description": "Email of the assigned case agent"
+    },
+    "opened_date": {
+      "type": "string",
+      "description": "Date the matter was opened",
+      "format": "date"
+    },
+    "accounts_verified": {
+      "type": "number",
+      "description": "Number of accounts whose holdings have been verified"
+    },
+    "accounts": {
+      "type": "array",
+      "description": "Accounts under review and their status",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record, kept separate from production matters",
+      "default": false
+    }
+  },
+  "required": [
+    "reference",
+    "platform",
+    "value"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

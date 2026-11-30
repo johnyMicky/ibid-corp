@@ -1,0 +1,130 @@
+{
+  "name": "DocumentRequest",
+  "type": "object",
+  "description": "A document a client asked the desk to issue: an insurance certificate for a large amount, or a source of funds statement built from the records on their file.",
+  "properties": {
+    "client_email": {
+      "type": "string",
+      "description": "Client the request belongs to"
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Display name of the client"
+    },
+    "case_reference": {
+      "type": "string",
+      "description": "Case the request was made against"
+    },
+    "type": {
+      "type": "string",
+      "description": "Which document was requested",
+      "enum": [
+        "insurance_certificate",
+        "source_of_funds"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue"
+      ],
+      "default": "source_of_funds"
+    },
+    "linked_account_id": {
+      "type": "string",
+      "description": "Linked account, bank or wallet the document covers"
+    },
+    "scope_name": {
+      "type": "string",
+      "description": "Institution or wallet the document covers"
+    },
+    "scope_kind": {
+      "type": "string",
+      "description": "Kind of account covered",
+      "enum": [
+        "exchange",
+        "bank",
+        "wallet"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ],
+      "default": "bank"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Amount the document is issued for"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency of the amount"
+    },
+    "reference": {
+      "type": "string",
+      "description": "Document reference, e.g. DR-4F2A19"
+    },
+    "title": {
+      "type": "string",
+      "description": "Document title shown to the client"
+    },
+    "body": {
+      "type": "string",
+      "description": "Generated document text, built from the records on the file at the moment of the request"
+    },
+    "status": {
+      "type": "string",
+      "description": "State of the request",
+      "enum": [
+        "requested",
+        "issued",
+        "declined"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "requested"
+    },
+    "requested_at": {
+      "type": "string",
+      "description": "Date the client asked for it",
+      "format": "date"
+    },
+    "issued_at": {
+      "type": "string",
+      "description": "When the document was generated"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "client_email",
+    "type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

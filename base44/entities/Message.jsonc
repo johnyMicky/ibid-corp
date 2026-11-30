@@ -1,0 +1,90 @@
+{
+  "name": "Message",
+  "type": "object",
+  "description": "One message in a case conversation between a client and the staff working the file.",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case the conversation belongs to"
+    },
+    "case_reference": {
+      "type": "string",
+      "description": "Case reference, for lists"
+    },
+    "client_email": {
+      "type": "string",
+      "description": "Client who owns the conversation"
+    },
+    "sender_email": {
+      "type": "string",
+      "description": "Author of the message"
+    },
+    "sender_name": {
+      "type": "string",
+      "description": "Display name of the author"
+    },
+    "sender_role": {
+      "type": "string",
+      "description": "Whether the author is the client or staff",
+      "enum": [
+        "client",
+        "staff"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "client"
+    },
+    "body": {
+      "type": "string",
+      "description": "Message text"
+    },
+    "attachment_uri": {
+      "type": "string",
+      "description": "Private storage URI of an attached file"
+    },
+    "attachment_name": {
+      "type": "string",
+      "description": "File name of the attachment"
+    },
+    "read_by": {
+      "type": "array",
+      "description": "Emails that have read the message",
+      "items": {
+        "type": "string"
+      }
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "case_id",
+    "body"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

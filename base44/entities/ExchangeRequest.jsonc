@@ -1,0 +1,153 @@
+{
+  "name": "ExchangeRequest",
+  "type": "object",
+  "description": "A client's request to exchange one cryptocurrency for another inside their Northmark account: which wallet the crypto leaves, which account receives it, the amount and the rate applied when the request was made.",
+  "properties": {
+    "client_email": {
+      "type": "string",
+      "description": "Client the exchange belongs to"
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Display name of the client"
+    },
+    "from_asset": {
+      "type": "string",
+      "description": "Cryptocurrency sent",
+      "enum": [
+        "BTC",
+        "ETH",
+        "USDT"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "green"
+      ],
+      "default": "BTC"
+    },
+    "from_account": {
+      "type": "string",
+      "description": "Wallet the crypto leaves: the main account or an additional account"
+    },
+    "from_amount": {
+      "type": "number",
+      "description": "Quantity of the sent cryptocurrency"
+    },
+    "to_asset": {
+      "type": "string",
+      "description": "Cryptocurrency received",
+      "enum": [
+        "BTC",
+        "ETH",
+        "USDT"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "green"
+      ],
+      "default": "ETH"
+    },
+    "to_account": {
+      "type": "string",
+      "description": "Account that receives the crypto: the main account or an additional account"
+    },
+    "to_amount": {
+      "type": "number",
+      "description": "Quantity of the received cryptocurrency at the quoted rate"
+    },
+    "rate": {
+      "type": "number",
+      "description": "Units of the received crypto per one unit sent, at the moment of the request"
+    },
+    "value": {
+      "type": "number",
+      "description": "Value of the sent quantity in the client's currency at the moment of the request"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Client's fiat currency at the time of the request",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP"
+      ],
+      "enumColors": [
+        "blue",
+        "blue",
+        "blue"
+      ],
+      "default": "USD"
+    },
+    "note": {
+      "type": "string",
+      "description": "Note the client left for the desk"
+    },
+    "status": {
+      "type": "string",
+      "description": "State of the exchange",
+      "enum": [
+        "requested",
+        "completed",
+        "declined"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "requested"
+    },
+    "reference": {
+      "type": "string",
+      "description": "Exchange reference, e.g. EX-4F2A19"
+    },
+    "reviewed_by": {
+      "type": "string",
+      "description": "Staff member who last changed the request"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "description": "When the request was last changed"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "client_email",
+    "from_asset",
+    "to_asset",
+    "from_amount"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

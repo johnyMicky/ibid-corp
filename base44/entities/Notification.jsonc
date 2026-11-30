@@ -1,0 +1,78 @@
+{
+  "name": "Notification",
+  "type": "object",
+  "description": "An in-app notification for one person.",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "description": "Recipient email"
+    },
+    "title": {
+      "type": "string",
+      "description": "Short title"
+    },
+    "body": {
+      "type": "string",
+      "description": "Notification text"
+    },
+    "type": {
+      "type": "string",
+      "description": "Kind of notification",
+      "enum": [
+        "info",
+        "case_update",
+        "message",
+        "document",
+        "system"
+      ],
+      "enumColors": [
+        "gray",
+        "purple",
+        "blue",
+        "yellow",
+        "gray"
+      ],
+      "default": "info"
+    },
+    "link": {
+      "type": "string",
+      "description": "In-app path to open"
+    },
+    "read": {
+      "type": "boolean",
+      "description": "Whether the recipient has read it",
+      "default": false
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "user_email",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

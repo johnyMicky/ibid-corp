@@ -1,0 +1,49 @@
+{
+  "name": "TypingState",
+  "type": "object",
+  "description": "Ephemeral typing indicator for one person in one case conversation. Refreshed while a message is being written.",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Conversation the person is typing in"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Who is typing"
+    },
+    "user_name": {
+      "type": "string",
+      "description": "Display name of the person typing"
+    },
+    "at": {
+      "type": "string",
+      "description": "ISO timestamp of the latest keystroke"
+    }
+  },
+  "required": [
+    "case_id",
+    "user_email"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

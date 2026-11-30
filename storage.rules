@@ -1,0 +1,52 @@
+rules_version = '2';
+
+// Northmark Research — Firebase Storage rules.
+// Client documents are private: readable by their owner and by staff, never by
+// anyone else and never by an unauthenticated visitor.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.role == 'admin';
+    }
+    // A suspended account keeps no access to any file, not even its own.
+    function notSuspended() {
+      return request.auth.token.status != 'suspended';
+    }
+    function underLimit() {
+      return request.method == 'delete' || request.resource.size < 25 * 1024 * 1024;
+    }
+    function publicLimit() {
+      return request.method == 'delete' || request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Published site media: logo, hero, photography. Anyone may read.
+    match /public/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && publicLimit();
+    }
+
+    // A client's own documents, chat attachments, evidence and profile image.
+    match /clients/{uid}/{allPaths=**} {
+      allow read: if signedIn() && notSuspended()
+        && (isAdmin() || request.auth.uid == uid);
+      allow write: if signedIn() && notSuspended()
+        && (isAdmin() || request.auth.uid == uid)
+        && underLimit();
+    }
+
+    // Case working material handled by the desk.
+    match /cases/{caseId}/{allPaths=**} {
+      allow read, write: if isAdmin() && notSuspended() && underLimit();
+    }
+
+    // Nothing else is reachable.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

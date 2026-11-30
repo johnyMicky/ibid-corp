@@ -1,0 +1,152 @@
+{
+  "name": "LinkedAccount",
+  "type": "object",
+  "description": "An exchange, bank or self-custody wallet a client has linked to their file. A reference only: never credentials, never a payment instruction.",
+  "properties": {
+    "client_email": {
+      "type": "string",
+      "description": "Client the link belongs to"
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Display name of the client"
+    },
+    "holder_name": {
+      "type": "string",
+      "description": "Name the account is registered to, as shown in the portal"
+    },
+    "kind": {
+      "type": "string",
+      "description": "What kind of institution was linked",
+      "enum": [
+        "exchange",
+        "bank",
+        "wallet"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ],
+      "default": "exchange"
+    },
+    "institution": {
+      "type": "string",
+      "description": "Exchange, bank or wallet provider"
+    },
+    "region": {
+      "type": "string",
+      "description": "Region or country label shown on the card"
+    },
+    "country": {
+      "type": "string",
+      "description": "ISO country code, for banks"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency of the declared balance"
+    },
+    "balance": {
+      "type": "number",
+      "description": "Total balance on the account: confirmed plus unconfirmed"
+    },
+    "confirmed_balance": {
+      "type": "number",
+      "description": "Settled balance confirmed with the institution"
+    },
+    "unconfirmed_balance": {
+      "type": "number",
+      "description": "Reported balance still awaiting confirmation"
+    },
+    "asset": {
+      "type": "string",
+      "description": "Asset held, for wallets"
+    },
+    "network": {
+      "type": "string",
+      "description": "Blockchain network, for wallets"
+    },
+    "address": {
+      "type": "string",
+      "description": "Public wallet address, for wallets. Never a key or seed phrase."
+    },
+    "account_identifier": {
+      "type": "string",
+      "description": "Masked account reference shown in the portal, e.g. GB29 NWBK **** 4417. Never a password, key or full credential."
+    },
+    "reference": {
+      "type": "string",
+      "description": "Linking reference the client can quote to the desk"
+    },
+    "whitelisted": {
+      "type": "boolean",
+      "description": "The institution has whitelisted the client, so balances can be read and transfers sent",
+      "default": false
+    },
+    "whitelist_unlocked": {
+      "type": "boolean",
+      "description": "Set by the desk once the link is verified. Until it is set, the client's whitelist action stays locked.",
+      "default": false
+    },
+    "whitelisted_at": {
+      "type": "string",
+      "description": "When the client whitelisted the account with the institution"
+    },
+    "balance_synced_at": {
+      "type": "string",
+      "description": "When the balance was last read from the institution"
+    },
+    "status": {
+      "type": "string",
+      "description": "Whether the link is live",
+      "enum": [
+        "linked",
+        "pending",
+        "unlinked"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "linked"
+    },
+    "linked_at": {
+      "type": "string",
+      "description": "Date the client linked the account",
+      "format": "date"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "client_email",
+    "kind",
+    "institution"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

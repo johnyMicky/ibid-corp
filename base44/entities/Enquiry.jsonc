@@ -1,0 +1,110 @@
+{
+  "name": "Enquiry",
+  "type": "object",
+  "description": "Claim enquiries submitted through the public consultation form.",
+  "properties": {
+    "reference": {
+      "type": "string",
+      "description": "Reference shown to the client, e.g. NR-2026-4821"
+    },
+    "full_name": {
+      "type": "string",
+      "description": "Name of the person enquiring"
+    },
+    "email": {
+      "type": "string",
+      "description": "Contact email"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Contact phone number"
+    },
+    "country": {
+      "type": "string",
+      "description": "Country the client lives in"
+    },
+    "language": {
+      "type": "string",
+      "description": "Preferred language"
+    },
+    "area": {
+      "type": "string",
+      "description": "Service area the client needs"
+    },
+    "amount_lost": {
+      "type": "string",
+      "description": "Approximate amount lost, as the client described it"
+    },
+    "best_time": {
+      "type": "string",
+      "description": "Preferred time to be called"
+    },
+    "message": {
+      "type": "string",
+      "description": "What the client told us about the matter"
+    },
+    "consent": {
+      "type": "boolean",
+      "description": "Client agreed to be contacted"
+    },
+    "status": {
+      "type": "string",
+      "description": "Review status of the enquiry",
+      "enum": [
+        "new",
+        "contacted",
+        "assessed",
+        "converted",
+        "closed"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "purple",
+        "green",
+        "gray"
+      ],
+      "default": "new"
+    },
+    "assigned_to": {
+      "type": "string",
+      "description": "Email of the staff member reviewing the enquiry"
+    },
+    "converted_case_id": {
+      "type": "string",
+      "description": "Case created from this enquiry"
+    },
+    "internal_note": {
+      "type": "string",
+      "description": "Staff-only note on the enquiry"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record, submitted while the form is in test mode",
+      "default": false
+    }
+  },
+  "required": [
+    "full_name",
+    "email",
+    "message"
+  ],
+  "rls": {
+    "create": {},
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

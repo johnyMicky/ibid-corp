@@ -1,0 +1,234 @@
+rules_version = '2';
+
+// Northmark Research — production Firestore rules.
+// Default is deny. Every collection below is reachable only through the
+// conditions written for it; nothing is world-writable.
+//
+// Roles and account state live in Firebase custom claims, set exclusively by
+// scripts/set-admin.mjs or an admin-only server route. A client can never
+// write its own claim, and the role/status fields of its profile are frozen.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function email() {
+      return request.auth.token.email;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.role == 'admin';
+    }
+    function notSuspended() {
+      return signedIn() && request.auth.token.status != 'suspended';
+    }
+    function isOwner(resource) {
+      return signedIn() && resource.data.client_email == email();
+    }
+    function ownsCase(caseId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/cases/$(caseId)).data.client_email == email();
+    }
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // ------------------------------------------------------------- accounts
+    // Mirrors of the Auth users. Written by the Admin SDK only.
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    match /clientProfiles/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.user_email == email());
+      allow create: if notSuspended()
+        && request.resource.data.user_email == email()
+        && request.resource.data.role == 'client'
+        && request.resource.data.status == 'active';
+      allow update: if isAdmin() || (
+        signedIn()
+        && resource.data.user_email == email()
+        && request.resource.data.user_email == resource.data.user_email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------ enquiries
+    // The public consultation form. Anyone may submit; only staff may read.
+    match /enquiries/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------- cases
+    match /cases/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow write: if isAdmin();
+    }
+
+    // Staff-only case material, never joined into a client-readable document.
+    match /caseInternals/{caseId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /researchFindings/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow write: if isAdmin();
+    }
+
+    // ----------------------------------------------------------- conversations
+    match /messages/{id} {
+      allow read: if isAdmin() || ownsCase(resource.data.case_id);
+      allow create: if notSuspended()
+        && request.resource.data.sender_email == email()
+        && ownsCase(request.resource.data.case_id);
+      allow update: if isAdmin() || (
+        ownsCase(resource.data.case_id) && onlyChanges(['read_by'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /typingStates/{id} {
+      allow read: if isAdmin() || ownsCase(resource.data.case_id);
+      allow create, update: if notSuspended()
+        && request.resource.data.user_email == email()
+        && ownsCase(request.resource.data.case_id);
+      allow delete: if isAdmin() || resource.data.user_email == email();
+    }
+
+    match /presence/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.user_email == email());
+      allow write: if notSuspended() && request.resource.data.user_email == email();
+    }
+
+    match /notifications/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.user_email == email());
+      allow update: if signedIn()
+        && resource.data.user_email == email()
+        && onlyChanges(['read', 'read_at']);
+      allow delete: if isAdmin() || (signedIn() && resource.data.user_email == email());
+      allow create: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------- crypto
+    match /cryptoRecords/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow write: if isAdmin();
+    }
+    match /cryptoRecordInternals/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /cryptoAddresses/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow write: if isAdmin();
+    }
+
+    match /transactionRecords/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow write: if isAdmin();
+    }
+
+    // A verified wallet is a claim of ownership. Only staff may create it, and a
+    // client may never promote its own record to verified.
+    match /personalWalletAddresses/{id} {
+      allow read: if isAdmin()
+        || (signedIn() && isOwner(resource) && resource.data.ownership_status == 'verified');
+      allow write: if isAdmin();
+    }
+
+    // Simulated balances. Isolated from every client-facing collection.
+    match /demoBalances/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // ------------------------------------------------------------- accounts
+    match /linkedAccounts/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow write: if isAdmin();
+    }
+
+    match /accountRequests/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow create: if notSuspended()
+        && request.resource.data.client_email == email()
+        && request.resource.data.status == 'requested';
+      allow update, delete: if isAdmin();
+    }
+
+    match /bankAccountRequests/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow create: if notSuspended()
+        && request.resource.data.client_email == email()
+        && request.resource.data.status == 'searching';
+      allow update, delete: if isAdmin();
+    }
+
+    match /exchangeRequests/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow create: if notSuspended()
+        && request.resource.data.client_email == email()
+        && request.resource.data.status == 'requested';
+      allow update, delete: if isAdmin();
+    }
+
+    match /fiatExchangeRequests/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow create: if notSuspended()
+        && request.resource.data.client_email == email()
+        && request.resource.data.status == 'requested';
+      allow update, delete: if isAdmin();
+    }
+
+    match /documentRequests/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow write: if isAdmin();
+    }
+
+    match /documentRecords/{id} {
+      allow read: if isAdmin() || isOwner(resource);
+      allow write: if isAdmin();
+    }
+
+    // ------------------------------------------------------------- audit log
+    // Append-only, server-written. No client write path, no client read.
+    match /auditLogs/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ------------------------------------------------------------------- CMS
+    match /cmsEntries/{id} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+    }
+    match /cmsRevisions/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /teamMembers/{id} {
+      allow read: if resource.data.status == 'active' || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /branches/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Website settings: public to read, staff to write.
+    match /settings/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Nothing else is reachable.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

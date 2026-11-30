@@ -1,0 +1,137 @@
+{
+  "name": "TransactionRecord",
+  "type": "object",
+  "description": "One traced transaction line. Client-reported, documented, verified and confirmed amounts are stored separately and never merged into a balance.",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case this line belongs to"
+    },
+    "case_reference": {
+      "type": "string",
+      "description": "Case reference, for lists"
+    },
+    "client_email": {
+      "type": "string",
+      "description": "Owner of the case"
+    },
+    "reference": {
+      "type": "string",
+      "description": "Transaction reference, hash or statement line"
+    },
+    "counterparty": {
+      "type": "string",
+      "description": "Platform, wallet or institution on the other side"
+    },
+    "direction": {
+      "type": "string",
+      "description": "Direction of the movement",
+      "enum": [
+        "outgoing",
+        "incoming"
+      ],
+      "enumColors": [
+        "red",
+        "green"
+      ],
+      "default": "outgoing"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency code, e.g. EUR"
+    },
+    "reported_amount": {
+      "type": "number",
+      "description": "Amount as reported by the client, before any evidence"
+    },
+    "documented_amount": {
+      "type": "number",
+      "description": "Amount supported by a statement or document on file"
+    },
+    "verified_amount": {
+      "type": "number",
+      "description": "Amount confirmed by our own tracing work"
+    },
+    "confirmed_recovery_amount": {
+      "type": "number",
+      "description": "Amount independently confirmed as recovered. Zero unless a third party confirmed it."
+    },
+    "verification_status": {
+      "type": "string",
+      "description": "How far this line has been verified",
+      "enum": [
+        "client_reported",
+        "documented",
+        "verified",
+        "confirmed_recovery"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "green"
+      ],
+      "default": "client_reported"
+    },
+    "evidence_document_ids": {
+      "type": "array",
+      "description": "Documents supporting the documented, verified or confirmed amounts",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence_note": {
+      "type": "string",
+      "description": "What the evidence shows"
+    },
+    "verified_by": {
+      "type": "string",
+      "description": "Staff member who verified the line"
+    },
+    "verified_date": {
+      "type": "string",
+      "description": "Date the line was verified",
+      "format": "date"
+    },
+    "transaction_date": {
+      "type": "string",
+      "description": "Date of the transaction",
+      "format": "date"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Working note on the line"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "case_id",
+    "reference"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

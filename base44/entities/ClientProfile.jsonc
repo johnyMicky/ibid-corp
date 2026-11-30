@@ -1,0 +1,174 @@
+{
+  "name": "ClientProfile",
+  "type": "object",
+  "description": "The application record behind a person: role, status, contact details and display preferences. Public sign-up always produces the client role.",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "description": "Email of the account this profile belongs to"
+    },
+    "full_name": {
+      "type": "string",
+      "description": "Name used in the portal and in correspondence"
+    },
+    "role": {
+      "type": "string",
+      "description": "Application role. Only staff can be promoted; public sign-up is always client.",
+      "enum": [
+        "client",
+        "agent",
+        "admin",
+        "super_admin"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "red"
+      ],
+      "default": "client"
+    },
+    "status": {
+      "type": "string",
+      "description": "Account state. A suspended account can sign in but cannot open matters.",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ],
+      "default": "active"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Contact telephone number"
+    },
+    "country": {
+      "type": "string",
+      "description": "Country the client lives in"
+    },
+    "locale": {
+      "type": "string",
+      "description": "Preferred language for correspondence",
+      "enum": [
+        "en",
+        "fr",
+        "de"
+      ],
+      "enumColors": [
+        "blue",
+        "blue",
+        "blue"
+      ],
+      "default": "en"
+    },
+    "preferred_currency": {
+      "type": "string",
+      "description": "Fiat currency used for cryptocurrency valuations in this account",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP"
+      ],
+      "enumColors": [
+        "blue",
+        "blue",
+        "blue"
+      ],
+      "default": "USD"
+    },
+    "auth_provider": {
+      "type": "string",
+      "description": "Sign-in method recorded for this account. The authentication provider does not expose it, so an administrator confirms it.",
+      "enum": [
+        "unknown",
+        "email",
+        "google",
+        "microsoft",
+        "apple",
+        "sso"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "red",
+        "blue",
+        "gray",
+        "purple"
+      ],
+      "default": "unknown"
+    },
+    "assigned_agent_email": {
+      "type": "string",
+      "description": "Case agent normally looking after this client"
+    },
+    "fca_registration_number": {
+      "type": "string",
+      "description": "FCA firm or individual registration number shown on the case agent card"
+    },
+    "fca_id": {
+      "type": "string",
+      "description": "FCA reference ID of the agent"
+    },
+    "linkedin_url": {
+      "type": "string",
+      "description": "LinkedIn or other professional social profile of the agent"
+    },
+    "personal_email": {
+      "type": "string",
+      "description": "Personal email address the agent shares with clients"
+    },
+    "whatsapp": {
+      "type": "string",
+      "description": "WhatsApp number of the agent, in international format"
+    },
+    "profile_url": {
+      "type": "string",
+      "description": "Link to the agent's public profile page"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "user_email"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

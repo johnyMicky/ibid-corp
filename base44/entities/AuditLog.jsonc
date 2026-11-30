@@ -1,0 +1,75 @@
+{
+  "name": "AuditLog",
+  "type": "object",
+  "description": "Append-only record of every administrative action and every case change.",
+  "properties": {
+    "actor_email": {
+      "type": "string",
+      "description": "Who performed the action"
+    },
+    "actor_role": {
+      "type": "string",
+      "description": "Role at the time of the action"
+    },
+    "action": {
+      "type": "string",
+      "description": "Machine action key, e.g. case.updated"
+    },
+    "entity_type": {
+      "type": "string",
+      "description": "Entity affected"
+    },
+    "entity_id": {
+      "type": "string",
+      "description": "Record affected"
+    },
+    "detail": {
+      "type": "string",
+      "description": "Human readable detail of what changed"
+    },
+    "case_id": {
+      "type": "string",
+      "description": "Case the entry belongs to, when there is one"
+    },
+    "client_email": {
+      "type": "string",
+      "description": "Client the entry concerns, when there is one"
+    },
+    "client_visible": {
+      "type": "boolean",
+      "description": "Whether the client may read this entry in their activity history",
+      "default": true
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "actor_email",
+    "action"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

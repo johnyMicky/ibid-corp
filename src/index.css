@@ -1,0 +1,276 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Inter+Tight:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 203 33% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 203 33% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 203 33% 9%;
+    --primary: 203 33% 9%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 20% 96%;
+    --secondary-foreground: 203 33% 9%;
+    --muted: 210 20% 96%;
+    --muted-foreground: 218 11% 45%;
+    --accent: 210 20% 96%;
+    --accent-foreground: 203 33% 9%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 17% 89%;
+    --input: 210 17% 86%;
+    --ring: 203 33% 9%;
+    --brand: 0 72% 58%;
+    --brand-foreground: 0 0% 100%;
+    --navy: 203 33% 9%;
+    --surface: 210 13% 97%;
+    --chart-1: 0 72% 58%;
+    --chart-2: 203 33% 30%;
+    --chart-3: 210 13% 60%;
+    --chart-4: 38 45% 55%;
+    --chart-5: 203 20% 45%;
+    --radius: 0.375rem;
+    --font-heading: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+    --font-body: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-display: 'Newsreader', Georgia, serif;
+    --font-dash: 'Inter Tight', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 203 33% 9%;
+    --sidebar-primary: 203 33% 9%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 20% 96%;
+    --sidebar-accent-foreground: 203 33% 9%;
+    --sidebar-border: 210 17% 89%;
+    --sidebar-ring: 203 33% 9%;
+    /* Dashboard identity: navy #14202D, red #F23B3E, light-gray canvas. */
+    --dash-navy: 211 38% 13%;
+    --dash-red: 359 88% 59%;
+    --dash-bg: 210 18% 96%;
+    --dash-line: 210 15% 86%;
+    --logo-bg: 0 0% 100%;
+  }
+
+  .dark {
+    --background: 203 33% 7%;
+    --foreground: 0 0% 98%;
+    --card: 203 33% 9%;
+    --card-foreground: 0 0% 98%;
+    --popover: 203 33% 9%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 203 33% 9%;
+    --secondary: 203 20% 14%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 203 20% 14%;
+    --muted-foreground: 0 0% 64%;
+    --accent: 203 20% 14%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62% 40%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 203 20% 18%;
+    --input: 203 20% 20%;
+    --ring: 0 0% 83%;
+    --brand: 0 72% 58%;
+    --brand-foreground: 0 0% 100%;
+    --navy: 203 33% 9%;
+    --surface: 203 25% 12%;
+    --dash-navy: 211 38% 11%;
+    --dash-red: 359 88% 62%;
+    --dash-bg: 210 18% 10%;
+    --dash-line: 210 14% 20%;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+  }
+
+  ::selection {
+    background: hsl(var(--brand) / 0.16);
+  }
+}
+
+/* Editorial palette utilities. Mirrors the brand / navy / surface colors mapped in
+   tailwind.config.js so the tokens render identically in every build context. */
+@layer utilities {
+  .bg-navy {
+    background-color: hsl(var(--navy));
+  }
+  .bg-navy\/10 {
+    background-color: hsl(var(--navy) / 0.1);
+  }
+  .bg-navy\/90 {
+    background-color: hsl(var(--navy) / 0.9);
+  }
+  .bg-brand {
+    background-color: hsl(var(--brand));
+  }
+  .bg-brand\/10 {
+    background-color: hsl(var(--brand) / 0.1);
+  }
+  .bg-surface {
+    background-color: hsl(var(--surface));
+  }
+  /* Institution logos are drawn on a fixed light tile so brand marks stay legible
+     in both the day and the night theme. */
+  .institution-tile {
+    background-color: hsl(var(--logo-bg));
+  }
+  .text-navy {
+    color: hsl(var(--navy));
+  }
+  .text-navy\/20 {
+    color: hsl(var(--navy) / 0.2);
+  }
+  .text-navy\/25 {
+    color: hsl(var(--navy) / 0.25);
+  }
+  .text-navy\/30 {
+    color: hsl(var(--navy) / 0.3);
+  }
+  .text-navy\/35 {
+    color: hsl(var(--navy) / 0.35);
+  }
+  .text-navy\/40 {
+    color: hsl(var(--navy) / 0.4);
+  }
+  .text-navy\/45 {
+    color: hsl(var(--navy) / 0.45);
+  }
+  .text-navy\/50 {
+    color: hsl(var(--navy) / 0.5);
+  }
+  .text-navy\/55 {
+    color: hsl(var(--navy) / 0.55);
+  }
+  .text-navy\/60 {
+    color: hsl(var(--navy) / 0.6);
+  }
+  .text-navy\/65 {
+    color: hsl(var(--navy) / 0.65);
+  }
+  .text-navy\/70 {
+    color: hsl(var(--navy) / 0.7);
+  }
+  .text-brand {
+    color: hsl(var(--brand));
+  }
+  .hero-scrim {
+    background-image: linear-gradient(
+      90deg,
+      hsl(var(--navy)) 0%,
+      hsl(var(--navy) / 0.94) 48%,
+      hsl(var(--navy) / 0.78) 100%
+    );
+  }
+}
+
+/* Portal typography: the dashboard sets its own tight grotesque, so headings and
+   display figures read institutional, while the public site keeps its editorial serif. */
+.portal-type {
+  --font-heading: var(--font-dash);
+  --font-display: var(--font-dash);
+}
+
+/* Day theme: a soft grey canvas with information surfaces a shade deeper, so the
+   screen stays calm to read for long sessions instead of glaring white. */
+.portal-type:not(.dash-dark) .bg-white {
+  background-color: hsl(210 15% 92%);
+}
+
+/* Legibility: the faint grays used for labels and captions are lifted so small
+   numbers and words stay crisp on the tinted surfaces. */
+.portal-type {
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
+.portal-type .text-navy\/35,
+.portal-type .text-navy\/40,
+.portal-type .text-navy\/45,
+.portal-type .text-navy\/50 {
+  color: hsl(var(--navy) / 0.62);
+}
+
+.portal-type .text-navy\/55,
+.portal-type .text-navy\/60,
+.portal-type .text-navy\/65 {
+  color: hsl(var(--navy) / 0.74);
+}
+
+/* The portal's micro type is set in half-point steps; on a tinted canvas those
+   steps read soft, so the smallest sizes are lifted one notch. */
+.portal-type .text-\[9\.5px\] {
+  font-size: 10.5px;
+}
+.portal-type .text-\[10px\] {
+  font-size: 11px;
+}
+.portal-type .text-\[10\.5px\] {
+  font-size: 11.5px;
+}
+.portal-type .text-\[11px\] {
+  font-size: 11.5px;
+}
+
+/* ------------------------------------------------------- dashboard dark canvas
+   Night mode for the client file: the same navy and red identity, inverted.
+   Scoped to the .dash-dark wrapper so the rest of the app keeps its light UI. */
+.dash-dark {
+  --navy: 210 20% 94%;
+  --dash-bg: 214 26% 8%;
+  --dash-line: 214 14% 20%;
+  color-scheme: dark;
+}
+
+.dash-dark .bg-white {
+  background-color: hsl(214 22% 12%);
+}
+
+.dash-dark .bg-navy\/50 {
+  background-color: hsl(214 26% 4% / 0.65);
+}
+
+.dash-dark .bg-amber-50 { background-color: hsl(38 60% 13%); }
+.dash-dark .border-amber-200,
+.dash-dark .border-amber-300,
+.dash-dark .border-amber-300\/40 { border-color: hsl(38 55% 26%); }
+.dash-dark .text-amber-700,
+.dash-dark .text-amber-800 { color: hsl(38 85% 70%); }
+
+.dash-dark .bg-emerald-50 { background-color: hsl(158 42% 12%); }
+.dash-dark .border-emerald-200 { border-color: hsl(158 35% 24%); }
+.dash-dark .text-emerald-600,
+.dash-dark .text-emerald-700 { color: hsl(158 55% 62%); }
+
+.dash-dark .bg-blue-50 { background-color: hsl(217 55% 15%); }
+.dash-dark .border-blue-200 { border-color: hsl(217 40% 30%); }
+.dash-dark .text-blue-700 { color: hsl(217 80% 74%); }
+
+.dash-dark .bg-violet-50,
+.dash-dark .bg-purple-50 { background-color: hsl(262 40% 17%); }
+.dash-dark .border-violet-200,
+.dash-dark .border-purple-200 { border-color: hsl(262 35% 32%); }
+.dash-dark .text-violet-700,
+.dash-dark .text-purple-700 { color: hsl(262 72% 78%); }
+
+.dash-dark .bg-red-50 { background-color: hsl(0 50% 16%); }
+.dash-dark .border-red-200 { border-color: hsl(0 40% 32%); }
+.dash-dark .text-red-700 { color: hsl(0 80% 76%); }
+
+.dash-dark .bg-slate-50 { background-color: hsl(214 14% 17%); }
+.dash-dark .border-slate-200 { border-color: hsl(214 12% 26%); }
+.dash-dark .text-slate-600 { color: hsl(214 14% 70%); }

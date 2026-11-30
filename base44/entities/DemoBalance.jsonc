@@ -1,0 +1,66 @@
+{
+  "name": "DemoBalance",
+  "type": "object",
+  "description": "Simulated token balance for the isolated demonstration wallet. No real funds, no client ownership, never shown to a client account.",
+  "properties": {
+    "asset": {
+      "type": "string",
+      "description": "Simulated asset",
+      "enum": [
+        "BTC",
+        "ETH",
+        "USDT"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "green"
+      ],
+      "default": "BTC"
+    },
+    "quantity": {
+      "type": "number",
+      "description": "Simulated token quantity",
+      "default": 0
+    },
+    "original_usd": {
+      "type": "number",
+      "description": "Simulated USD value entered when the balance was last set",
+      "default": 0
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Administrator who last changed the balance"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Always true: demonstration data only",
+      "default": true
+    }
+  },
+  "required": [
+    "asset"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

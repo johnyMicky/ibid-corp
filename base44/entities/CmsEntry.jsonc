@@ -1,0 +1,144 @@
+{
+  "name": "CmsEntry",
+  "type": "object",
+  "description": "One editable piece of website content, per section and language, with draft and published values.",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "Stable key, e.g. contact.email"
+    },
+    "section": {
+      "type": "string",
+      "description": "CMS section",
+      "enum": [
+        "landing",
+        "contact",
+        "security",
+        "footer",
+        "seo",
+        "analytics",
+        "visibility"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "red",
+        "gray",
+        "yellow",
+        "gray",
+        "gray"
+      ],
+      "default": "landing"
+    },
+    "locale": {
+      "type": "string",
+      "description": "Language of the value",
+      "enum": [
+        "en",
+        "fr",
+        "de"
+      ],
+      "enumColors": [
+        "blue",
+        "blue",
+        "blue"
+      ],
+      "default": "en"
+    },
+    "label": {
+      "type": "string",
+      "description": "Editor label shown in the administration panel"
+    },
+    "value": {
+      "type": "string",
+      "description": "Draft value being edited"
+    },
+    "published_value": {
+      "type": "string",
+      "description": "Value currently live on the website"
+    },
+    "status": {
+      "type": "string",
+      "description": "Publication state",
+      "enum": [
+        "draft",
+        "published"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "draft"
+    },
+    "verification_status": {
+      "type": "string",
+      "description": "A factual performance figure, financial outcome or third-party affiliation must be verified before it can be published.",
+      "enum": [
+        "unverified",
+        "verified"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "unverified"
+    },
+    "verified_by": {
+      "type": "string",
+      "description": "Administrator who verified the figure"
+    },
+    "verified_at": {
+      "type": "string",
+      "description": "When the figure was verified"
+    },
+    "history": {
+      "type": "array",
+      "description": "Revision history, newest first",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Last editor"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "key",
+    "section"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

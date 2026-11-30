@@ -1,0 +1,53 @@
+{
+  "name": "Presence",
+  "type": "object",
+  "description": "Last authenticated heartbeat for one account. Written only by the server; used for online status and last-seen information.",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "description": "Account the heartbeat belongs to"
+    },
+    "last_seen": {
+      "type": "string",
+      "description": "ISO timestamp of the most recent authenticated heartbeat"
+    },
+    "last_login": {
+      "type": "string",
+      "description": "ISO timestamp of the most recent session start"
+    },
+    "login_count": {
+      "type": "number",
+      "description": "Number of recorded sessions",
+      "default": 0
+    },
+    "last_path": {
+      "type": "string",
+      "description": "Last dashboard path the account opened"
+    }
+  },
+  "required": [
+    "user_email"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

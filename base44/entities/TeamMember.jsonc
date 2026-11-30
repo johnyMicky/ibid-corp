@@ -1,0 +1,71 @@
+{
+  "name": "TeamMember",
+  "type": "object",
+  "description": "A person shown on the public team page.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Full name"
+    },
+    "title": {
+      "type": "string",
+      "description": "Role or title"
+    },
+    "bio": {
+      "type": "string",
+      "description": "Short biography"
+    },
+    "email": {
+      "type": "string",
+      "description": "Contact email"
+    },
+    "photo_url": {
+      "type": "string",
+      "description": "Portrait image URL"
+    },
+    "order": {
+      "type": "number",
+      "description": "Display order"
+    },
+    "status": {
+      "type": "string",
+      "description": "Whether the profile is shown",
+      "enum": [
+        "active",
+        "hidden"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "active"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "name",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

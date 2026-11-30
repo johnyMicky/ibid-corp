@@ -1,0 +1,75 @@
+{
+  "name": "Branch",
+  "type": "object",
+  "description": "An office shown on the public site and managed in the administration panel.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Branch name"
+    },
+    "city": {
+      "type": "string",
+      "description": "City"
+    },
+    "country": {
+      "type": "string",
+      "description": "Country"
+    },
+    "address": {
+      "type": "string",
+      "description": "Street address"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Telephone"
+    },
+    "email": {
+      "type": "string",
+      "description": "Contact email"
+    },
+    "status": {
+      "type": "string",
+      "description": "Whether the office is open",
+      "enum": [
+        "active",
+        "planned"
+      ],
+      "enumColors": [
+        "green",
+        "yellow"
+      ],
+      "default": "active"
+    },
+    "order": {
+      "type": "number",
+      "description": "Display order"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "name",
+    "city"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

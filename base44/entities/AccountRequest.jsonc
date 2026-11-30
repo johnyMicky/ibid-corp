@@ -1,0 +1,144 @@
+{
+  "name": "AccountRequest",
+  "type": "object",
+  "description": "An additional Northmark account a client asked for: a split of one wallet of a crypto into another account, a new wallet for a crypto the client does not hold yet, a deposit into an account from a linked crypto wallet, or a withdrawal of a whole account to a linked crypto account. Requested by the client, confirmed by the desk.",
+  "properties": {
+    "client_email": {
+      "type": "string",
+      "description": "Client the request belongs to"
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Display name of the client"
+    },
+    "label": {
+      "type": "string",
+      "description": "Name of the account, e.g. BTC split account"
+    },
+    "asset": {
+      "type": "string",
+      "description": "Crypto the account holds, e.g. BTC, ETH, SOL"
+    },
+    "purpose": {
+      "type": "string",
+      "description": "Split takes part of an existing wallet of this crypto; deposit opens a new wallet for it; fund deposits from a linked crypto wallet into an account; withdraw sends the whole balance of an account to a linked crypto account.",
+      "enum": [
+        "split",
+        "deposit",
+        "withdraw",
+        "fund"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray",
+        "green"
+      ],
+      "default": "split"
+    },
+    "source_account": {
+      "type": "string",
+      "description": "Where the funds leave: the wallet a split is taken from, the account being withdrawn, or the linked wallet a deposit comes from."
+    },
+    "destination_account": {
+      "type": "string",
+      "description": "Where the funds arrive: the linked crypto account a withdrawal is sent to, or the account a deposit is credited to."
+    },
+    "amount": {
+      "type": "number",
+      "description": "Quantity of the crypto moved: split from the chosen wallet, the whole balance being withdrawn, or the whole balance being deposited. Empty for a new wallet."
+    },
+    "account_status": {
+      "type": "string",
+      "description": "Operational state of the account. Only an active account can be split from, deposited to or withdrawn from.",
+      "enum": [
+        "active",
+        "frozen",
+        "blocked",
+        "suspended"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "red",
+        "yellow"
+      ],
+      "default": "active"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Client's fiat currency at the time of the request",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP"
+      ],
+      "enumColors": [
+        "blue",
+        "blue",
+        "blue"
+      ],
+      "default": "USD"
+    },
+    "note": {
+      "type": "string",
+      "description": "Note the client left for the desk"
+    },
+    "status": {
+      "type": "string",
+      "description": "State of the request",
+      "enum": [
+        "requested",
+        "active",
+        "declined"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "requested"
+    },
+    "reference": {
+      "type": "string",
+      "description": "Account reference, e.g. NA-4F2A19"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "client_email",
+    "label",
+    "purpose"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

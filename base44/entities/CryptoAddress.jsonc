@@ -1,0 +1,122 @@
+{
+  "name": "CryptoAddress",
+  "type": "object",
+  "description": "A documented public blockchain address attached to a research case. Public addresses only: never a private key, seed phrase or payment destination.",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case the address belongs to"
+    },
+    "case_reference": {
+      "type": "string",
+      "description": "Case reference, for lists"
+    },
+    "client_email": {
+      "type": "string",
+      "description": "Owner of the case"
+    },
+    "asset": {
+      "type": "string",
+      "description": "Cryptocurrency the address holds",
+      "enum": [
+        "BTC",
+        "ETH",
+        "USDT"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "green"
+      ],
+      "default": "BTC"
+    },
+    "network": {
+      "type": "string",
+      "description": "Blockchain network of the address",
+      "enum": [
+        "bitcoin",
+        "ethereum",
+        "tron",
+        "bsc"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "red",
+        "blue"
+      ],
+      "default": "bitcoin"
+    },
+    "address": {
+      "type": "string",
+      "description": "Public address, validated against the selected network"
+    },
+    "label": {
+      "type": "string",
+      "description": "Short label shown in the interface"
+    },
+    "purpose": {
+      "type": "string",
+      "description": "Why the address is part of the research"
+    },
+    "verification_status": {
+      "type": "string",
+      "description": "How far the address has been verified",
+      "enum": [
+        "client_reported",
+        "documented",
+        "verified"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple"
+      ],
+      "default": "client_reported"
+    },
+    "source": {
+      "type": "string",
+      "description": "Supporting source, e.g. statement page or explorer link"
+    },
+    "added_date": {
+      "type": "string",
+      "description": "Date the address was recorded",
+      "format": "date"
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Staff member who last changed the record"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "case_id",
+    "address"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

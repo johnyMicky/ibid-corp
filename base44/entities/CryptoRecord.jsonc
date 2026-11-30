@@ -1,0 +1,192 @@
+{
+  "name": "CryptoRecord",
+  "type": "object",
+  "description": "A documented cryptocurrency research entry attached to a case, or a simulated demonstration-wallet entry. An estimate of value, never a deposit, company-held asset or withdrawable balance.",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "Human-readable record identifier shown in lists and history, e.g. CR-4F2A19"
+    },
+    "case_id": {
+      "type": "string",
+      "description": "Case the record belongs to. The literal demo-wallet marks an isolated simulation entry."
+    },
+    "case_reference": {
+      "type": "string",
+      "description": "Case reference, for lists"
+    },
+    "client_email": {
+      "type": "string",
+      "description": "Owner of the case"
+    },
+    "asset": {
+      "type": "string",
+      "description": "Asset type",
+      "enum": [
+        "BTC",
+        "ETH",
+        "USDT"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "green"
+      ],
+      "default": "BTC"
+    },
+    "record_type": {
+      "type": "string",
+      "description": "What kind of entry this is",
+      "enum": [
+        "deposit",
+        "withdrawal",
+        "transfer",
+        "adjustment",
+        "correction",
+        "research"
+      ],
+      "enumColors": [
+        "green",
+        "red",
+        "blue",
+        "yellow",
+        "purple",
+        "gray"
+      ],
+      "default": "research"
+    },
+    "entry_source": {
+      "type": "string",
+      "description": "Who produced the entry. Only blockchain marks an independently verified on-chain transaction.",
+      "enum": [
+        "administrator",
+        "demo_simulation",
+        "blockchain"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green"
+      ],
+      "default": "administrator"
+    },
+    "quantity": {
+      "type": "number",
+      "description": "Token quantity as reported or evidenced. Never recalculated when prices move."
+    },
+    "original_usd": {
+      "type": "number",
+      "description": "USD valuation at the time the record was created"
+    },
+    "original_eur": {
+      "type": "number",
+      "description": "EUR valuation at the time the record was created"
+    },
+    "original_gbp": {
+      "type": "number",
+      "description": "GBP valuation at the time the record was created"
+    },
+    "price_at_creation": {
+      "type": "number",
+      "description": "USD market price per token when the record was created"
+    },
+    "price_source": {
+      "type": "string",
+      "description": "Where the creation-time price came from"
+    },
+    "description": {
+      "type": "string",
+      "description": "Administrator-entered description, visible to the client"
+    },
+    "internal_comment": {
+      "type": "string",
+      "description": "Staff-only comment. Never shown in a client session."
+    },
+    "supersedes": {
+      "type": "string",
+      "description": "Id of the record this correction replaces. The original entry is kept."
+    },
+    "transaction_date": {
+      "type": "string",
+      "description": "Date of the underlying transaction",
+      "format": "date"
+    },
+    "tx_hash": {
+      "type": "string",
+      "description": "Transaction reference or blockchain transaction hash, where applicable"
+    },
+    "evidence_source": {
+      "type": "string",
+      "description": "Source of the evidence, e.g. exchange statement, block explorer link"
+    },
+    "evidence_uri": {
+      "type": "string",
+      "description": "Private storage URI of the supporting document"
+    },
+    "verification_status": {
+      "type": "string",
+      "description": "How far the record has been verified",
+      "enum": [
+        "client_reported",
+        "documented",
+        "verified",
+        "confirmed_recovery"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "green"
+      ],
+      "default": "client_reported"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Research notes"
+    },
+    "responsible_email": {
+      "type": "string",
+      "description": "Administrator responsible for the record"
+    },
+    "verified_by": {
+      "type": "string",
+      "description": "Staff member who verified the record"
+    },
+    "verified_date": {
+      "type": "string",
+      "description": "Date the record was verified",
+      "format": "date"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "case_id",
+    "asset"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "name": "DocumentRecord",
+  "type": "object",
+  "description": "A case document stored privately. Access is granted by the server, never by URL.",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "Case the document belongs to"
+    },
+    "case_reference": {
+      "type": "string",
+      "description": "Case reference, for lists"
+    },
+    "client_email": {
+      "type": "string",
+      "description": "Owner of the case"
+    },
+    "name": {
+      "type": "string",
+      "description": "File name shown to the user"
+    },
+    "category": {
+      "type": "string",
+      "description": "Document category",
+      "enum": [
+        "identity",
+        "bank_statement",
+        "transaction_record",
+        "correspondence",
+        "report",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "yellow",
+        "gray",
+        "green",
+        "gray"
+      ],
+      "default": "other"
+    },
+    "review_status": {
+      "type": "string",
+      "description": "Review state of the document",
+      "enum": [
+        "uploaded",
+        "in_review",
+        "accepted",
+        "rejected"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "uploaded"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Private storage URI"
+    },
+    "size": {
+      "type": "number",
+      "description": "File size in bytes"
+    },
+    "mime": {
+      "type": "string",
+      "description": "MIME type"
+    },
+    "uploaded_by_email": {
+      "type": "string",
+      "description": "Who uploaded the document"
+    },
+    "uploaded_by_role": {
+      "type": "string",
+      "description": "Role of the uploader",
+      "enum": [
+        "client",
+        "staff"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "client"
+    },
+    "reviewer_note": {
+      "type": "string",
+      "description": "Staff note on the review, visible to the client"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "case_id",
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

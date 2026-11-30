@@ -1,0 +1,291 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth-middleware";
+import { quantitiesFromRecords } from "@/lib/crypto-assets";
+
+const newReference = () => `NA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+/** The additional accounts this client has asked for, newest first. */
+export const listAccountRequests = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ clientEmail: z.string().optional() }))
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const email = context.user.role === "admin" && data.clientEmail ? data.clientEmail : context.user.email;
+    const rows = await service.entities.AccountRequest.filter({ client_email: email });
+    const items = rows.sort((a, b) => String(b.created_date || "").localeCompare(String(a.created_date || "")));
+    return { items };
+  });
+
+const RequestInput = z.object({
+  asset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,12}$/),
+  purpose: z.enum(["split", "deposit"]),
+  source: z.string().max(120).optional().nullable(),
+  amount: z.number().positive().max(1_000_000_000).optional().nullable(),
+  label: z.string().max(60).optional().nullable(),
+  note: z.string().max(500).optional().nullable(),
+});
+
+/**
+ * A client adds an account in one crypto: a split that takes part of one of the
+ * wallets they already hold in that crypto, or a new wallet for it.
+ */
+export const requestAccount = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(RequestInput)
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const caller = context.user;
+
+    const profile = await service.entities.ClientProfile
+      .filter({ user_email: caller.email }, { limit: 1 })
+      .then((page) => page.items[0] || null)
+      .catch(() => null);
+
+    const clientName = profile?.full_name || caller.full_name || caller.email;
+
+    // Main holdings in this crypto, plus the additional accounts the client already holds in it.
+    const records = await service.entities.CryptoRecord
+      .filter({ client_email: caller.email }, { limit: 500 })
+      .then((page) => page.items)
+      .catch(() => []);
+    const held = quantitiesFromRecords(records).find((row) => row.asset === data.asset)?.quantity || 0;
+
+    // Every account already asked for in this crypto, used both to offer the
+    // wallets a split can come from and to continue the naming series.
+    const assetRequests = await service.entities.AccountRequest
+      .filter({ client_email: caller.email, asset: data.asset }, { limit: 200 })
+      .then((page) => page.items)
+      .catch(() => []);
+    const accounts = assetRequests.filter((row) => row.status === "active");
+
+    // Splits already taken out of the main wallet leave the rest of the balance
+    // there, so only what is still on it can be split again.
+    const splitFromMain = assetRequests
+      .filter(
+        (row) =>
+          row.purpose === "split" &&
+          row.status !== "declined" &&
+          (!row.source_account || row.source_account === "Main account"),
+      )
+      .reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+    const availableMain = Math.max(0, held - splitFromMain);
+
+    let splitAmount = 0;
+    let sourceLabel = "";
+    // A split account carries the status of the wallet it comes from; a new
+    // wallet for a crypto the client does not hold opens active.
+    let accountStatus = "active";
+    if (data.purpose === "split") {
+      splitAmount = Number(data.amount || 0);
+      if (!(splitAmount > 0)) throw new Error("Enter the amount to split.");
+
+      const source = String(data.source || "main").trim();
+      if (source === "main" || !source) {
+        if (!(availableMain > 0)) throw new Error("You hold no balance of this crypto to split.");
+        if (splitAmount > availableMain + 1e-9) throw new Error("The amount is more than the available balance.");
+        sourceLabel = "Main account";
+        // The main account is always suspended to begin with, so a split of it
+        // carries that state until the desk lifts it.
+        accountStatus = "suspended";
+      } else {
+        const account = accounts.find(
+          (row) => row.id === source && (row.account_status || "active") === "active",
+        );
+        if (!account) throw new Error("Choose a wallet you hold in this crypto.");
+        if (splitAmount > (Number(account.amount) || 0) + 1e-9) {
+          throw new Error("The amount is more than that wallet holds.");
+        }
+        sourceLabel = account.label || account.reference || "Additional account";
+        accountStatus = account.account_status || "active";
+      }
+    }
+
+    // Names run per crypto and per kind: splits as BTC-Split-1, BTC-Split-2, …,
+    // separate wallets as ETH-1, ETH-2, …
+    const nextInSeries = (pattern) => {
+      const used = assetRequests
+        .map((row) => String(row.label || "").match(new RegExp(pattern, "i")))
+        .filter(Boolean)
+        .map((match) => Number(match[1]));
+      return (used.length ? Math.max(...used) : 0) + 1;
+    };
+    const label =
+      (data.label || "").trim() ||
+      (data.purpose === "split"
+        ? `${data.asset}-Split-${nextInSeries(`^${data.asset}-Split-(\\d+)$`)}`
+        : `${data.asset}-${nextInSeries(`^${data.asset}-(\\d+)$`)}`);
+
+    const record = await service.entities.AccountRequest.create({
+      client_email: caller.email,
+      client_name: clientName,
+      label,
+      asset: data.asset,
+      purpose: data.purpose,
+      ...(sourceLabel ? { source_account: sourceLabel } : {}),
+      ...(splitAmount > 0 ? { amount: splitAmount } : {}),
+      currency: profile?.preferred_currency || "USD",
+      note: data.note || "",
+      account_status: accountStatus,
+      status: "requested",
+      reference: newReference(),
+    });
+
+    const detail = data.purpose === "split"
+      ? `Additional account requested: ${label} (split ${splitAmount} ${data.asset} from ${sourceLabel})`
+      : `Additional account requested: ${label} (new ${data.asset} wallet)`;
+
+    await service.entities.AuditLog.create({
+      actor_email: caller.email,
+      actor_role: caller.role || "user",
+      action: "account.requested",
+      entity_type: "AccountRequest",
+      entity_id: record.id,
+      client_email: caller.email,
+      detail,
+    }).catch(() => null);
+
+    if (profile?.assigned_agent_email) {
+      await service.entities.Notification.create({
+        user_email: profile.assigned_agent_email,
+        title: `New account request · ${label}`,
+        body: `${clientName}: ${detail.replace("Additional account requested: ", "")}.`,
+        type: "system",
+        link: "/admin/clients",
+      }).catch(() => null);
+    }
+
+    return record;
+  });
+
+/**
+ * A client withdraws a whole account: the balance is fixed at 100% of the account
+ * and only the linked crypto account that receives it can be chosen. Works for an
+ * additional account (requestId) and for one asset of the main account.
+ */
+export const requestWithdraw = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      requestId: z.string().optional(),
+      asset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,12}$/).optional(),
+      accountLabel: z.string().max(80).optional(),
+      amount: z.number().positive().max(1_000_000_000).optional(),
+      destinationId: z.string(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const caller = context.user;
+
+    let account;
+    if (data.requestId) {
+      account = await service.entities.AccountRequest.get(data.requestId).catch(() => null);
+      if (!account || account.client_email !== caller.email) throw new Error("Account not found.");
+      if (account.purpose === "withdraw") throw new Error("This account is already being withdrawn.");
+      if (!(Number(account.amount) > 0)) throw new Error("This account holds no balance to withdraw.");
+    } else {
+      if (!data.asset || !(Number(data.amount) > 0)) throw new Error("This account holds no balance to withdraw.");
+      account = {
+        client_email: caller.email,
+        client_name: caller.full_name || caller.email,
+        label: data.accountLabel || "Main account",
+        asset: data.asset,
+        amount: Number(data.amount),
+        currency: "USD",
+        account_status: "suspended",
+      };
+    }
+
+    const destination = await service.entities.LinkedAccount.get(data.destinationId).catch(() => null);
+    if (!destination || destination.client_email !== caller.email || destination.kind !== "wallet") {
+      throw new Error("Choose one of your linked crypto accounts.");
+    }
+
+    const record = await service.entities.AccountRequest.create({
+      client_email: caller.email,
+      client_name: account.client_name || caller.full_name || caller.email,
+      label: `Withdraw · ${account.label}`,
+      asset: account.asset,
+      purpose: "withdraw",
+      source_account: account.label,
+      destination_account: [destination.institution, destination.asset].filter(Boolean).join(" · "),
+      amount: Number(account.amount),
+      currency: account.currency || "USD",
+      account_status: account.account_status || "active",
+      status: "requested",
+      reference: newReference(),
+    });
+
+    const detail = `Withdrawal requested: whole balance of ${account.label} (${account.amount} ${account.asset}) to ${record.destination_account}`;
+
+    await service.entities.AuditLog.create({
+      actor_email: caller.email,
+      actor_role: caller.role || "user",
+      action: "account.withdrawal_requested",
+      entity_type: "AccountRequest",
+      entity_id: record.id,
+      client_email: caller.email,
+      detail,
+    }).catch(() => null);
+
+    return record;
+  });
+
+/**
+ * A client deposits into an account: one of their linked wallets holding the same
+ * crypto, credited for its whole balance.
+ */
+export const requestDeposit = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      asset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,12}$/),
+      accountLabel: z.string().max(80),
+      sourceId: z.string(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const caller = context.user;
+
+    const source = await service.entities.LinkedAccount.get(data.sourceId).catch(() => null);
+    if (!source || source.client_email !== caller.email || source.kind !== "wallet") {
+      throw new Error("Choose one of your linked crypto accounts.");
+    }
+    if (String(source.asset || "").toUpperCase() !== data.asset) {
+      throw new Error("That wallet does not hold this crypto.");
+    }
+
+    const amount = Number(source.confirmed_balance ?? source.balance ?? 0) || 0;
+    if (!(amount > 0)) throw new Error("That wallet holds no balance to deposit.");
+
+    const sourceLabel = [source.institution, source.asset].filter(Boolean).join(" · ");
+
+    const record = await service.entities.AccountRequest.create({
+      client_email: caller.email,
+      client_name: caller.full_name || caller.email,
+      label: `Deposit · ${data.accountLabel}`,
+      asset: data.asset,
+      purpose: "fund",
+      source_account: sourceLabel,
+      destination_account: data.accountLabel,
+      amount,
+      currency: "USD",
+      account_status: "active",
+      status: "requested",
+      reference: newReference(),
+    });
+
+    await service.entities.AuditLog.create({
+      actor_email: caller.email,
+      actor_role: caller.role || "user",
+      action: "account.deposit_requested",
+      entity_type: "AccountRequest",
+      entity_id: record.id,
+      client_email: caller.email,
+      detail: `Deposit requested: whole balance of ${sourceLabel} (${amount} ${data.asset}) into ${data.accountLabel}`,
+    }).catch(() => null);
+
+    return record;
+  });
