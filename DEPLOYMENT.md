@@ -1,130 +1,63 @@
-# Deployment: GitHub → Firebase → Vercel
+# IBID-CORP-ის დაყენება
 
-Follow in order. Every command is run from the project root.
+## 1. Firebase
 
-## 1. Export the project
+1. Firebase Console-ში შექმენით ცალკე პროექტი და დაამატეთ Web app. შეინახეთ Project ID, Web API key, Auth domain, Storage bucket და App ID.
+2. Authentication → Sign-in method-ში ჩართეთ **Email/Password**. Google-ით შესვლისთვის ჩართეთ **Google** და მიუთითეთ პროექტის საკონტაქტო მისამართი. Authentication → Settings → Authorized domains-ში დაამატეთ საიტის და საცდელი გარემოს დომენები. ლოკალური ტესტისთვის საჭიროების შემთხვევაში დაამატეთ `localhost`.
+3. შექმენით Firestore-ის ნაგულისხმევი ბაზა Native რეჟიმში. შექმენით Firebase Storage-ის bucket და ჩაინიშნეთ მისი ზუსტი სახელი. შესაძლებელია საჭირო გახდეს Blaze გეგმაზე გადასვლა.
+4. შექმენით ამ აპის სერვერული service account. წვდომა მიეცით მხოლოდ სამიზნე Firebase პროექტის Authentication-სა და Firestore-ზე, ასევე ფაილებისთვის განკუთვნილ bucket-ზე. ამ ანგარიშს სჭირდება მომხმარებლების შექმნა და მართვა, Firestore-ის დოკუმენტების წაკითხვა და ჩაწერა და Storage-ის ობიექტებზე წვდომა. კერძო გასაღები შეინახეთ Vercel-ის server-only ცვლადებში ან ადგილობრივი სკრიპტისთვის გამოიყენეთ `GOOGLE_APPLICATION_CREDENTIALS`.
+5. დააყენეთ Node.js 24 და გაუშვით:
 
-Editor top bar → three-dots **More actions** → **Export project as ZIP**. Unzip it somewhere outside any cloud-synced folder.
+   ```sh
+   npm ci
+   npx firebase login
+   npx firebase deploy --project YOUR_PROJECT_ID --only firestore:rules,firestore:indexes,storage
+   ```
 
-## 2. Put it on GitHub
+6. Firebase Console-ში `requestLimits` კოლექციისთვის ჩართეთ TTL ველზე `expiresAt`, რათა ვადაგასული მოთხოვნის მრიცხველები ავტომატურად წაიშალოს.
+7. Firebase-ის პაროლის აღდგენის სტანდარტული გვერდი იმუშავებს Firebase-ის ნაგულისხმევი email template-ით. თუ პროექტისთვის იყენებთ საიტის `/reset-password` გვერდს, კონფიგურაციამ უნდა გადასცეს Firebase-ის `oobCode`.
 
-```bash
-cd ibid-corp
-git init
-git add .
-git commit -m "Initial import"
-git branch -M main
-git remote add origin https://github.com/<you>/<repo>.git
-git push -u origin main
-```
+## 2. გარემოს ცვლადები
 
-The included `.gitignore` already excludes `node_modules`, `dist`, `.wrangler`, `.env*` (except `.env.example`) and the generated `src/routeTree.gen.ts` is regenerated on every build.
+დააკოპირეთ `.env.example` ფაილი `.env` სახელით ლოკალური გამოყენებისთვის და ჩაანაცვლეთ მაგალითები Firebase-ის მნიშვნელობებით.
 
-## 3. Create the Firebase project
+| ცვლადი | დანიშნულება |
+| --- | --- |
+| `VITE_FIREBASE_API_KEY` | Firebase Web API key ბრაუზერისთვის |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase Auth domain |
+| `VITE_FIREBASE_PROJECT_ID` | Firebase პროექტის ID |
+| `VITE_FIREBASE_STORAGE_BUCKET` | Web SDK-ის Storage bucket |
+| `VITE_FIREBASE_APP_ID` | Firebase Web app ID |
+| `VITE_CONTACT_EMAIL` | საჯარო საკონტაქტო ელფოსტა, არჩევითია |
+| `FIREBASE_PROJECT_ID` | Admin SDK-ის სამიზნე Firebase პროექტი |
+| `FIREBASE_CLIENT_EMAIL` | Admin service account-ის ელფოსტა |
+| `FIREBASE_PRIVATE_KEY` | Admin service account-ის გასაღები, საიდუმლო |
+| `FIREBASE_STORAGE_BUCKET` | სერვერზე გამოსაყენებელი Storage bucket |
+| `FIREBASE_WEB_API_KEY` | Username-ით შესვლისას Firebase Authentication API-ს გასაღები |
+| `OPENAI_API_KEY` | აღწერის გენერირების არჩევითი სერვისი, საიდუმლო |
+| `OPENAI_BASE_URL` | არჩევითი OpenAI-compatible HTTPS API, ნაგულისხმევია `https://api.openai.com/v1` |
+| `OPENAI_MODEL` | არჩევითი მოდელი, ნაგულისხმევია `gpt-4o-mini` |
+| `GOOGLE_APPLICATION_CREDENTIALS` | ლოკალური Admin SDK-ისთვის service-account JSON-ის აბსოლუტური მისამართი |
+| `VITE_FIREBASE_AUTH_EMULATOR_URL` | მხოლოდ ლოკალური Auth ემულატორი |
+| `VITE_FIREBASE_STORAGE_EMULATOR_PORT` | მხოლოდ ლოკალური Storage ემულატორი |
+| `FIREBASE_AUTH_EMULATOR_HOST` | მხოლოდ სერვერის Auth ემულატორი |
+| `FIRESTORE_EMULATOR_HOST` | მხოლოდ სერვერის Firestore ემულატორი |
+| `STORAGE_EMULATOR_HOST` | მხოლოდ სერვერის Storage ემულატორი |
+| `BASE44_APP_ID`, `BASE44_API_TOKEN` | ძველი მონაცემების ერთჯერადი ექსპორტის ცვლადები, იხილეთ [მიგრაცია](MIGRATION.md) |
 
-1. <https://console.firebase.google.com> → **Add project**.
-2. Disable Google Analytics unless you need it.
-3. Project settings → **Your apps** → add a **Web app**; copy the config values.
+## 3. პირველი Super Administrator
 
-## 4. Enable Authentication
+1. ლოკალურ ტერმინალში დააყენეთ Admin SDK-ის ცვლადები და `FIREBASE_PROJECT_ID`.
+2. გაუშვით `npm run admin:setup`. გადაამოწმეთ ნაჩვენები პროექტის ID და აკრიფეთ ის დასადასტურებლად.
+3. შეიყვანეთ სახელი, Username, Email და 12–128 სიმბოლოს პაროლი. პაროლის ველები ტერმინალში დამალულია.
+4. ლოკალურად შედით `http://localhost:3000/admin-login`-ზე. Vercel-ზე მისამართია `https://YOUR_DEPLOYMENT_DOMAIN/admin-login`. პანელის მისამართია `/admin`, ანგარიშების გვერდის მისამართი კი `/admin/users`.
+5. საწყისი პაროლის შესაცვლელად მომხმარებელი შესვლის შემდეგ გადადის `/change-password` გვერდზე და იმეორებს მიმდინარე პაროლს. კლიენტის პროფილში ამ გვერდის ბმულია.
 
-1. Build → **Authentication** → **Get started**.
-2. **Sign-in method** → enable **Email/Password** and **Google**.
-3. Templates → customise the verification and password-reset emails with the IBID-CORP branding.
+## 4. GitHub და Vercel
 
-## 5. Configure Google OAuth
-
-1. Authentication → Google → set the support email and save.
-2. In **Google Cloud Console → APIs & Services → Credentials**, the OAuth client is created for you; add the authorised origins: `https://<your-domain>`, `https://<project>.vercel.app`, `http://localhost:3000`.
-3. Add the authorised redirect URI: `https://<project>.firebaseapp.com/__/auth/handler`.
-
-## 6. Create the Firestore database
-
-1. Build → **Firestore Database** → **Create database**.
-2. Choose **Production mode** (rules from this repo replace the defaults).
-3. Pick the region closest to your users (e.g. `europe-west3`). Region cannot be changed later.
-
-## 7. Configure Firebase Storage
-
-1. Build → **Storage** → **Get started**.
-2. Same region as Firestore.
-3. Bucket rules come from `storage.rules`.
-
-## 8. Deploy rules and indexes
-
-```bash
-npm i -g firebase-tools
-firebase login
-firebase use --add          # select the project, alias: default
-firebase deploy --only firestore:rules,firestore:indexes,storage
-```
-
-Index builds take a few minutes; the console shows progress.
-
-## 9. Backend
-
-Backend operations run as Vercel server functions (the project's existing `createServerFn` modules), authenticated with a service account supplied as environment variables. No Cloud Functions deployment is required.
-
-1. Project settings → **Service accounts** → **Generate new private key**.
-2. Store the JSON in Vercel as three separate variables (see `.env.example`): `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (keep the `\n` escapes).
-3. Rotate the key if it ever leaves the Vercel dashboard.
-
-## 10. Import existing data
-
-```bash
-BASE44_APP_ID=... BASE44_API_TOKEN=... node scripts/migrate-export.mjs
-export GOOGLE_APPLICATION_CREDENTIALS=/secure/serviceAccount.json
-node scripts/migrate-import.mjs --dry-run
-node scripts/migrate-import.mjs
-```
-
-Then send the password-reset links to existing users (see `MIGRATION.md` §6). Do not import demonstration balances.
-
-## 11. Create the initial administrator
-
-```bash
-node scripts/set-admin.mjs you@example.com
-```
-
-The script reads the service account from the environment, refuses to run without it, sets the `role: admin` custom claim, and prints the result. No credentials are hardcoded anywhere. The user signs in afterwards and the claim is present in their next ID token.
-
-## 12. Import the repository into Vercel
-
-1. <https://vercel.com/new> → **Import Git Repository** → pick the repo.
-2. Framework preset: **Vite** (TanStack Start builds through Vite). Root directory: `./`.
-3. Build command: `npm run build`. Output directory: leave the preset default; the SSR target writes its own output.
-4. Do not deploy yet — add the environment variables first.
-
-## 13. Configure Vercel environment variables
-
-Project → **Settings → Environment Variables**. Add every key from `.env.example`:
-
-- `VITE_FIREBASE_*` → all environments (public, embedded in the client bundle by design).
-- `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` → **Production and Preview only**, never exposed with a `VITE_` prefix.
-- Any model or email provider key → server-only.
-
-## 14. Deploy
-
-**Deploy**. The first build installs dependencies and compiles the SSR bundle. Watch the build log for a clean `Build Completed`.
-
-## 15. Custom domain
-
-1. Project → **Settings → Domains** → add `www.yourdomain.com`.
-2. Point the DNS record at Vercel as the dashboard instructs (A / CNAME).
-3. HTTPS is issued automatically once DNS resolves.
-4. Add the domain to Firebase Authentication → **Authorized domains**, and to the Google OAuth authorised origins.
-
-## 16. Test
-
-- `/`, `/services`, `/research`, `/news`, `/about`, `/terms`, `/privacy` load and survive a hard refresh (no 404).
-- `/register` → create a client → verification email arrives → profile completes.
-- `/login` with the new password, and with Google.
-- Client dashboard: accounts, wallets, exchange, linked accounts, messages, documents, activity.
-- Admin dashboard as the bootstrapped admin: clients, cases, CMS, enquiries, bank requests, audit log.
-- A second client account must not see the first client's cases, messages, documents or wallet addresses.
-- Language switch EN/FR/DE, country-based default, searchable country selector, phone codes.
-- Firebase console → Firestore → confirm writes land; Storage → confirm uploads land in the client folder.
-
-## Rollback
-
-The Base44 app stays untouched until every step above passes. If anything fails, keep publishing from Base44 and fix forward; do not delete the Firebase project until the Vercel deployment has been verified for a full working day.
+1. გახსენით ZIP დამოუკიდებელ საქაღალდეში. თქვენი თანხმობის შემდეგ შექმენით ცალკე GitHub რეპოზიტორია ან შეთანხმებულ სამიზნეზე ცალკე branch.
+2. ამ საქაღალდეში გაუშვით `git init` და შეამოწმეთ `git status --short`. გადაამოწმეთ, რომ `.env`, service-account JSON, მონაცემების ექსპორტი და `node_modules` ჩამონათვალში არ არის.
+3. როცა სამიზნე შეთანხმებულია, გაუშვით `git add .` და შექმენით commit. დააკავშირეთ შეთანხმებული remote და ატვირთეთ მხოლოდ შეთანხმებულ branch-ზე.
+4. Vercel-ში აირჩიეთ **New Project**, შემოიტანეთ ეს რეპოზიტორია, აირჩიეთ Node.js 24, დატოვეთ პროექტის root არქივის ძირეულ საქაღალდეზე და გამოიყენეთ `npm run build`. Nitro ამზადებს `.vercel/output` არტეფაქტს. Output Directory ხელით არ მიუთითოთ.
+5. დაამატეთ შესაბამისი გარემოს ცვლადები Preview და Production გარემოებში. კონფიდენციალური ცვლადები მონიშნეთ Sensitive-ად. Preview-ისთვის გამოიყენეთ ცალკე Firebase პროექტი.
+6. Preview-ზე გადაამოწმეთ ანგარიშების შექმნა, აგენტის და კლიენტის წვდომა, Firebase Storage-ის ბმულები, CMS, ჩატი და მობილური გვერდები. მონაცემების გადატანა და საწარმოო დომენის დაკავშირება ცალკე ეტაპებია.

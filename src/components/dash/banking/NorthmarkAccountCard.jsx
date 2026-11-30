@@ -3,6 +3,7 @@ import { Card } from "@/components/dash/primitives";
 import { useI18n } from "@/lib/i18n";
 import { fiat, tokenAmount } from "@/lib/crypto-assets";
 import { CurrencyMark } from "@/components/dash/banking/CurrencyMark";
+import { CoinBalanceStrip } from "@/components/dash/banking/CoinBalanceStrip";
 import { AccountStatusBadge } from "@/components/dash/banking/AccountStatusBadge";
 import { DepositDialog } from "@/components/dash/banking/DepositDialog";
 import { WithdrawDialog } from "@/components/dash/banking/WithdrawDialog";
@@ -15,7 +16,8 @@ import { cn } from "@/lib/utils";
 export function NorthmarkAccountCard({
   currency,
   rows = [],
-  totals,
+  recordTotals = { lost: 0, confirmed: 0, unconfirmed: 0 },
+  coinGroups = [],
   fiatGroups = [],
   updatedAt,
   onRefresh,
@@ -26,7 +28,15 @@ export function NorthmarkAccountCard({
   readOnly = false,
 }) {
   const { t } = useI18n();
-  const assets = rows.filter((row) => row.quantity > 0);
+  // Each cryptocurrency's own record totals, for the account row of that coin.
+  const EMPTY_GROUP = { lost: 0, confirmed: 0, unconfirmed: 0 };
+  function groupOf(code) {
+    return (
+      coinGroups.find((group) => group.code === code) || { code, coin: EMPTY_GROUP, fiat: EMPTY_GROUP, count: 0 }
+    );
+  }
+  // A coin appears once it is held or once a record was filed in it.
+  const assets = rows.filter((row) => row.quantity > 0 || groupOf(row.code).fiat.count > 0);
 
   return (
     <Card className="overflow-hidden">
@@ -55,30 +65,39 @@ export function NorthmarkAccountCard({
         </div>
       </div>
 
-      <div className="grid gap-px bg-dash-line sm:grid-cols-3">
-        <div className="bg-white px-5 py-4">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">{t("ac.totalValue")}</p>
-          <p className="mt-2 flex items-baseline gap-1.5 font-heading text-[26px] leading-none tabular-nums text-navy">
-            <CurrencyMark code={currency} size={14} />
-            {fiat(totals.total, currency)}
-          </p>
-          {updatedAt && <p className="mt-2 text-[10px] text-navy/40">{t("ac.prices", { time: updatedAt })}</p>}
+      {/* The balance is what the desk recorded on the client's file, counted per
+          cryptocurrency: every case and record filed in a coin adds up to it. */}
+      {coinGroups.length ? (
+        <CoinBalanceStrip groups={coinGroups} totals={recordTotals} currency={currency} updatedAt={updatedAt} />
+      ) : (
+        <div className="grid gap-px bg-dash-line sm:grid-cols-3">
+          <div className="bg-white px-5 py-4">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
+              {t("ac.confirmedBalance")}
+            </p>
+            <p className="mt-2 font-heading text-[26px] leading-none tabular-nums text-emerald-700">
+              {fiat(recordTotals.confirmed, currency)}
+            </p>
+            {updatedAt && <p className="mt-2 text-[10px] text-navy/40">{t("ac.prices", { time: updatedAt })}</p>}
+          </div>
+          <div className="bg-white px-5 py-4">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
+              {t("ac.sourceOfFunds")}
+            </p>
+            <p className="mt-2 font-heading text-[22px] leading-none tabular-nums text-navy">
+              {fiat(recordTotals.lost, currency)}
+            </p>
+          </div>
+          <div className="bg-white px-5 py-4">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
+              {t("ac.unconfirmed")}
+            </p>
+            <p className="mt-2 font-heading text-[22px] leading-none tabular-nums text-amber-700">
+              {fiat(recordTotals.unconfirmed, currency)}
+            </p>
+          </div>
         </div>
-        <div className="bg-white px-5 py-4">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">{t("ac.confirmed")}</p>
-          <p className="mt-2 font-heading text-[22px] leading-none tabular-nums text-navy">
-            {fiat(totals.confirmed, currency)}
-          </p>
-          <p className="mt-2 text-[10px] leading-relaxed text-navy/40">{t("ac.confirmedHint")}</p>
-        </div>
-        <div className="bg-white px-5 py-4">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">{t("ac.unconfirmed")}</p>
-          <p className="mt-2 font-heading text-[22px] leading-none tabular-nums text-amber-700">
-            {fiat(totals.unconfirmed, currency)}
-          </p>
-          <p className="mt-2 text-[10px] leading-relaxed text-navy/40">{t("ac.unconfirmedHint")}</p>
-        </div>
-      </div>
+      )}
 
       <div className="border-t border-dash-line">
         {assets.length === 0 ? (
@@ -88,15 +107,26 @@ export function NorthmarkAccountCard({
             {assets.map((row) => (
               <li
                 key={row.code}
-                className="grid grid-cols-2 gap-x-4 gap-y-2 px-5 py-2.5 sm:grid-cols-[minmax(0,1fr)_104px_104px_96px_100px_164px] sm:items-center"
+                className="grid grid-cols-2 gap-x-4 gap-y-2 px-5 py-2.5 sm:grid-cols-[minmax(0,1fr)_96px_104px_104px_96px_100px_164px] sm:items-center"
               >
                 <span className="col-span-2 flex min-w-0 items-center gap-2.5 sm:col-span-1">
                   <CurrencyMark code={row.code} size={18} />
                   <span className="min-w-0">
                     <span className="block truncate text-[11.5px] font-medium text-navy">{row.name || row.code}</span>
                     <span className="block text-[10px] tabular-nums text-navy/45">
-                      {tokenAmount(row.quantity, row.decimals)} {row.code}
+                      {tokenAmount(groupOf(row.code).coin.confirmed, row.decimals)} {row.code}
                     </span>
+                  </span>
+                </span>
+                <span className="text-right">
+                  <span className="block text-[8.5px] font-semibold uppercase tracking-[0.1em] text-navy/40">
+                    {t("ac.sourceOfFunds")}
+                  </span>
+                  <span className="mt-0.5 block text-[10.5px] tabular-nums text-navy/60">
+                    {tokenAmount(groupOf(row.code).coin.lost, row.decimals)} {row.code}
+                  </span>
+                  <span className="block text-[11px] font-medium tabular-nums text-navy">
+                    {fiat(groupOf(row.code).fiat.lost, currency)}
                   </span>
                 </span>
                 <span className="text-right">
@@ -104,10 +134,10 @@ export function NorthmarkAccountCard({
                     {t("ac.confirmed")}
                   </span>
                   <span className="mt-0.5 block text-[10.5px] tabular-nums text-navy/60">
-                    {tokenAmount(row.confirmedQuantity, row.decimals)} {row.code}
+                    {tokenAmount(groupOf(row.code).coin.confirmed, row.decimals)} {row.code}
                   </span>
-                  <span className="block text-[11px] font-medium tabular-nums text-navy">
-                    {fiat(row.confirmed, currency)}
+                  <span className="block text-[11px] font-medium tabular-nums text-emerald-700">
+                    {fiat(groupOf(row.code).fiat.confirmed, currency)}
                   </span>
                 </span>
                 <span className="text-right">
@@ -115,19 +145,19 @@ export function NorthmarkAccountCard({
                     {t("ac.unconfirmed")}
                   </span>
                   <span className="mt-0.5 block text-[10.5px] tabular-nums text-navy/60">
-                    {tokenAmount(row.unconfirmedQuantity, row.decimals)} {row.code}
+                    {tokenAmount(groupOf(row.code).coin.unconfirmed, row.decimals)} {row.code}
                   </span>
                   <span className="block text-[11px] font-medium tabular-nums text-amber-700">
-                    {fiat(row.unconfirmed, currency)}
+                    {fiat(groupOf(row.code).fiat.unconfirmed, currency)}
                   </span>
                 </span>
                 <span className="text-right">
                   <span className="block text-[8.5px] font-semibold uppercase tracking-[0.1em] text-navy/40">
-                    {t("ac.value")}
+                    {t("ac.confirmedBalance")}
                   </span>
                   <span className="mt-0.5 block text-[10.5px] tabular-nums text-navy/45">&nbsp;</span>
                   <span className="block text-[12px] font-semibold tabular-nums text-navy">
-                    {fiat(row.confirmed + row.unconfirmed, currency)}
+                    {fiat(groupOf(row.code).fiat.confirmed, currency)}
                   </span>
                 </span>
                 <span className="text-right">

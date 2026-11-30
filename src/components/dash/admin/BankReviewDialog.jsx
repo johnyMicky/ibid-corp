@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { base44 } from "@/api/base44Client";
+import { applicationClient } from "@/api/applicationClient";
 import { useI18n } from "@/lib/i18n";
 import { reviewBankRequest } from "@/lib/bank-fns";
 import { bankSchemeFor, usesSortCode } from "@/lib/bank-formats";
@@ -30,7 +30,7 @@ export function BankReviewDialog({ request, open, onOpenChange }) {
 
   const openDocument = async (uri) => {
     if (!uri) return;
-    const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri });
+    const { signed_url } = await applicationClient.integrations.Core.CreateFileSignedUrl({ file_uri: uri });
     window.open(signed_url, "_blank", "noopener,noreferrer");
   };
 

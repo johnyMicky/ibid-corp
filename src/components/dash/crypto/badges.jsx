@@ -6,6 +6,9 @@ const TONES = {
   documented: "border-blue-200 bg-blue-50 text-blue-700",
   verified: "border-violet-200 bg-violet-50 text-violet-700",
   confirmed_recovery: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  confirmed: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  unconfirmed: "border-navy/15 bg-navy/5 text-navy/55",
+  under_investigation: "border-amber-200 bg-amber-50 text-amber-700",
 };
 
 const VERIFICATION_KEYS = {
@@ -13,6 +16,9 @@ const VERIFICATION_KEYS = {
   documented: "val.documented",
   verified: "val.verified",
   confirmed_recovery: "val.confirmed",
+  confirmed: "cr.verConfirmed",
+  unconfirmed: "cr.verUnconfirmed",
+  under_investigation: "cr.verInvestigating",
 };
 
 const base = "inline-flex items-center rounded-[2px] border px-1.5 py-[2px] text-[9px] font-medium uppercase tracking-[0.08em]";

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCheck, Download, Paperclip, Send } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { applicationClient } from "@/api/applicationClient";
 import { useI18n } from "@/lib/i18n";
 import { listMessages, markConversationRead, sendMessage } from "@/lib/dash-fns";
 import { getTyping, touchTyping } from "@/lib/activity-fns";
@@ -80,7 +80,7 @@ export function Conversation({ caseId, actor, disabled, title }) {
     setUploading(true);
     setError("");
     try {
-      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+      const { file_uri } = await applicationClient.integrations.Core.UploadPrivateFile({ file });
       setAttachment({ file_uri, name: file.name });
     } catch {
       setError(t("dash.uploadFailed"));
@@ -92,7 +92,7 @@ export function Conversation({ caseId, actor, disabled, title }) {
 
   async function openAttachment(message) {
     try {
-      const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
+      const { signed_url } = await applicationClient.integrations.Core.CreateFileSignedUrl({
         file_uri: message.attachment_uri,
       });
       window.open(signed_url, "_blank", "noopener");

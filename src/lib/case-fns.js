@@ -9,8 +9,8 @@ import {
 } from "@/lib/dash-authz";
 
 const actorFor = async (context) => {
-  const base44 = context.getBase44();
-  return { db: base44.asServiceRole, actor: await resolveActor(base44, context.user) };
+  const services = context.getServices();
+  return { db: services.data, actor: await resolveActor(services, context.user) };
 };
 
 async function managedCase(db, actor, id) {
@@ -42,6 +42,14 @@ export const saveFinding = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
     const record = await managedCase(db, actor, data.case_id);
+    // An update may only touch a record that already belongs to this case: the
+    // id alone must never let a caller reparent another case's finding.
+    if (data.id) {
+      const existing = await db.entities.ResearchFinding.get(data.id).catch(() => null);
+      if (!existing || existing.case_id !== record.id) {
+        throw Object.assign(new Error("Forbidden"), { status: 403 });
+      }
+    }
     const evidence = data.evidence_document_ids || [];
     if (VERIFIED.includes(data.category) && evidence.length === 0) {
       throw Object.assign(new Error("Evidence required before a finding can be verified"), { status: 400 });
@@ -114,6 +122,12 @@ export const saveTransaction = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
     const record = await managedCase(db, actor, data.case_id);
+    if (data.id) {
+      const existing = await db.entities.TransactionRecord.get(data.id).catch(() => null);
+      if (!existing || existing.case_id !== record.id) {
+        throw Object.assign(new Error("Forbidden"), { status: 403 });
+      }
+    }
     const evidence = data.evidence_document_ids || [];
     if (VERIFIED.includes(data.verification_status) && evidence.length === 0) {
       throw Object.assign(new Error("Evidence required before an amount can be verified"), { status: 400 });

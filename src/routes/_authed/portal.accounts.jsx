@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getMarketRates, getPortfolio, listCryptoRecords } from "@/lib/crypto-fns";
+import { getMarketRates, getPortfolio } from "@/lib/crypto-fns";
 import { listAccountRequests } from "@/lib/account-fns";
 import { listBankRequests } from "@/lib/bank-fns";
 import { useI18n } from "@/lib/i18n";
@@ -17,13 +17,16 @@ export const Route = createFileRoute("/_authed/portal/accounts")({
 function AccountsPage() {
   const { t } = useI18n();
   const fetchPortfolio = useServerFn(getPortfolio);
-  const fetchRecords = useServerFn(listCryptoRecords);
   const fetchRequests = useServerFn(listAccountRequests);
   const fetchBankRequests = useServerFn(listBankRequests);
   const fetchRates = useServerFn(getMarketRates);
 
-  const portfolio = useQuery({ queryKey: ["accounts", "portfolio"], queryFn: () => fetchPortfolio({ data: {} }) });
-  const records = useQuery({ queryKey: ["accounts", "records"], queryFn: () => fetchRecords({ data: {} }) });
+  const portfolio = useQuery({
+    queryKey: ["accounts", "portfolio"],
+    queryFn: () => fetchPortfolio({ data: {} }),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
   const requests = useQuery({ queryKey: ["account-requests"], queryFn: () => fetchRequests({ data: {} }) });
   const bankRequests = useQuery({ queryKey: ["bank-requests"], queryFn: () => fetchBankRequests({ data: {} }) });
 
@@ -56,7 +59,9 @@ function AccountsPage() {
       ) : (
         <ClientAccountsView
           currency={portfolio.data?.currency || "USD"}
-          records={records.data || []}
+          records={portfolio.data.records}
+          balances={portfolio.data.balances}
+          clientEmail={portfolio.data.email}
           requests={requests.data?.items || []}
           requestsLoading={requests.isLoading}
           requestsError={requests.isError}

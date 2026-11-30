@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GoogleIcon } from "./GoogleIcon";
-import { signInWithProvider } from "@/lib/authMfaFlow";
+import { loginWithGoogle } from "@/lib/authMfa";
 import { returnToSearch } from "@/lib/authReturnTo";
 import { useI18n } from "@/lib/i18n";
 
@@ -53,7 +53,7 @@ export function GoogleButton({ returnTo, onError, disabled, disabledHint }) {
         disabled={disabled}
         className="h-11 w-full rounded-[3px] border-border bg-white text-[13px] font-medium text-navy hover:bg-slate-50 disabled:opacity-50"
         onClick={() =>
-          signInWithProvider("google", returnTo).catch((err) =>
+          loginWithGoogle(returnTo).catch((err) =>
             onError(err?.message || t("auth.googleError")),
           )
         }

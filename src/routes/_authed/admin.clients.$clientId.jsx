@@ -3,32 +3,37 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, KeyRound, Mail } from "lucide-react";
-import { base44 } from "@/api/base44Client";
-import { getClient, sendClientNotification, updateClient } from "@/lib/admin-fns";
+import { ArrowLeft } from "lucide-react";
+import { applicationClient } from "@/api/applicationClient";
+import {
+  createClientNote,
+  deleteClientNote,
+  getClient,
+  reviewClientStatus,
+  setClientNotePinned,
+  setClientStatus,
+  updateClient,
+} from "@/lib/admin-fns";
 import { recordPasswordReset } from "@/lib/activity-fns";
 import { getMarketRates } from "@/lib/crypto-fns";
 import { useRefreshRates } from "@/hooks/useRefreshRates";
 import { useI18n } from "@/lib/i18n";
 import { lastSeenLabel } from "@/lib/presence-format";
 import { PresenceDot } from "@/components/dash/PresenceDot";
-import { ClientAddressPanel } from "@/components/dash/crypto/ClientAddressPanel";
-import { LinkedAccountsPanel } from "@/components/dash/admin/LinkedAccountsPanel";
-import { PersonalWalletPanel } from "@/components/dash/crypto/PersonalWalletPanel";
-import { ClientAssetsPanel } from "@/components/dash/crypto/ClientAssetsPanel";
-import { CountrySelect } from "@/components/forms/CountrySelect";
-import { PhoneInput } from "@/components/forms/PhoneInput";
+import { ClientRecordTotals } from "@/components/dash/admin/client/ClientRecordTotals";
+import { ClientTabs } from "@/components/dash/admin/client/ClientTabs";
+import { InfoTab } from "@/components/dash/admin/client/InfoTab";
+import { NoteTab } from "@/components/dash/admin/client/NoteTab";
+import { AccountTab } from "@/components/dash/admin/client/AccountTab";
+import { ContactTab } from "@/components/dash/admin/client/ContactTab";
+import { DocumentTab } from "@/components/dash/admin/client/DocumentTab";
+import { RequestsTab } from "@/components/dash/admin/client/RequestsTab";
 import { splitE164, toE164 } from "@/lib/phone";
 import {
-  ActivityFeed,
   Card,
-  CardHeader,
   ErrorState,
-  Field,
-  Input,
   Loading,
   PageHeader,
-  Select,
   StatusBadge,
   btn,
   formatDate,
@@ -46,9 +51,13 @@ function ClientDetail() {
   const queryClient = useQueryClient();
   const fetchClient = useServerFn(getClient);
   const saveClient = useServerFn(updateClient);
-  const notify = useServerFn(sendClientNotification);
+  const setStatusFn = useServerFn(setClientStatus);
+  const reviewStatusFn = useServerFn(reviewClientStatus);
   const logReset = useServerFn(recordPasswordReset);
   const fetchRates = useServerFn(getMarketRates);
+  const addNoteFn = useServerFn(createClientNote);
+  const pinNoteFn = useServerFn(setClientNotePinned);
+  const deleteNoteFn = useServerFn(deleteClientNote);
 
   const rates = useQuery({
     queryKey: ["market-rates"],
@@ -60,20 +69,22 @@ function ClientDetail() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["client", clientId],
     queryFn: () => fetchClient({ data: { id: clientId } }),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 
   const [form, setForm] = useState({
     full_name: "",
     phone: "",
     phoneCountry: "",
+    address: "",
     country: "",
     locale: "en",
     auth_provider: "unknown",
-    status: "active",
-    role: "client",
-    assigned_agent_email: "",
+    case_status: "under_research",
   });
-  const [message, setMessage] = useState({ title: "", body: "" });
+  const [tab, setTab] = useState("info");
+  const [note, setNote] = useState({ subject: "", body: "", pinned: false });
 
   useEffect(() => {
     if (!data?.profile) return;
@@ -82,12 +93,11 @@ function ClientDetail() {
       full_name: data.profile.full_name || "",
       phone: phoneParts.phone || data.profile.phone || "",
       phoneCountry: phoneParts.country || data.profile.country || "",
+      address: data.profile.address || "",
       country: data.profile.country || "",
       locale: data.profile.locale || "en",
       auth_provider: data.profile.auth_provider || "unknown",
-      status: data.profile.status || "active",
-      role: data.profile.role || "client",
-      assigned_agent_email: data.profile.assigned_agent_email || "",
+      case_status: data.profile.case_status || "under_research",
     });
   }, [data]);
 
@@ -107,12 +117,11 @@ function ClientDetail() {
           id: clientId,
           full_name: form.full_name,
           phone: e164,
+          address: form.address,
           country: form.country,
           locale: form.locale,
           auth_provider: form.auth_provider,
-          status: form.status,
-          role: form.role,
-          assigned_agent_email: form.assigned_agent_email,
+          case_status: form.case_status,
         },
       });
     },
@@ -123,13 +132,51 @@ function ClientDetail() {
     onError: (err) => toast.error(err?.message || t("dash.errorGeneric")),
   });
 
-  const send = useMutation({
-    mutationFn: () =>
-      notify({ data: { email: data.profile.user_email, title: message.title, body: message.body } }),
+  const setStatus = useMutation({
+    mutationFn: (payload) => setStatusFn({ data: payload }),
     onSuccess: () => {
-      setMessage({ title: "", body: "" });
-      toast.success(t("dash.notificationSent"));
+      invalidate();
+      toast.success(t("dash.statusSaved"));
     },
+    onError: (err) => toast.error(err?.message || t("dash.errorGeneric")),
+  });
+
+  const reviewStatus = useMutation({
+    mutationFn: (payload) => reviewStatusFn({ data: payload }),
+    onSuccess: (saved, payload) => {
+      invalidate();
+      toast.success(t(payload.confirmed ? "dash.statusConfirmed" : "dash.statusRejected"));
+    },
+    onError: (err) => toast.error(err?.message || t("dash.errorGeneric")),
+  });
+
+  const addNote = useMutation({
+    mutationFn: () =>
+      addNoteFn({
+        data: {
+          client_email: data.profile.user_email,
+          subject: note.subject,
+          body: note.body,
+          pinned: note.pinned,
+        },
+      }),
+    onSuccess: () => {
+      setNote({ subject: "", body: "", pinned: false });
+      invalidate();
+      toast.success(t("dash.noteSaved"));
+    },
+    onError: () => toast.error(t("dash.errorGeneric")),
+  });
+
+  const setPinned = useMutation({
+    mutationFn: (payload) => pinNoteFn({ data: payload }),
+    onSuccess: invalidate,
+    onError: () => toast.error(t("dash.errorGeneric")),
+  });
+
+  const removeNote = useMutation({
+    mutationFn: (id) => deleteNoteFn({ data: { id } }),
+    onSuccess: invalidate,
     onError: () => toast.error(t("dash.errorGeneric")),
   });
 
@@ -152,6 +199,9 @@ function ClientDetail() {
         subtitle={`${t("dash.memberSince")} ${formatDate(profile.created_date)}`}
         actions={
           <div className="flex items-center gap-2">
+            <Link to="/client-preview" search={{ clientId: profile.id }} className={btn.ghost}>
+              {t("pv.nav")}
+            </Link>
             <Link to="/admin/messages" className={btn.ghost}>
               {t("dash.messages")}
             </Link>
@@ -159,6 +209,8 @@ function ClientDetail() {
           </div>
         }
       />
+
+      <ClientRecordTotals balances={data.balances} />
 
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[3px] border border-dash-line bg-white px-4 py-2.5 text-[10.5px] text-navy/55">
         <span className="flex items-center gap-2 font-medium text-navy">
@@ -173,212 +225,74 @@ function ClientDetail() {
         </span>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader title={t("a.clientProfile")} />
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              save.mutate();
-            }}
-            className="grid gap-3 p-5 sm:grid-cols-2"
-          >
-            <Field label={t("dash.name")}>
-              <Input value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} />
-            </Field>
-            <Field label={t("dash.email")} hint={t("dash.passwordHint")}>
-              <Input value={profile.user_email} disabled />
-            </Field>
-            <Field label={t("cf.residence")}>
-              <CountrySelect
-                compact
-                value={form.country}
-                onChange={(code) => setForm({ ...form, country: code, phoneCountry: code })}
-              />
-            </Field>
-            <Field label={t("dash.phone")}>
-              <PhoneInput
-                compact
-                country={form.phoneCountry || form.country}
-                phone={form.phone}
-                onCountryChange={(code) => setForm({ ...form, phoneCountry: code })}
-                onPhoneChange={(value) => setForm({ ...form, phone: value })}
-              />
-            </Field>
-            <Field label={t("act.language")}>
-              <Select value={form.locale} onChange={(event) => setForm({ ...form, locale: event.target.value })}>
-                <option value="en">EN</option>
-                <option value="fr">FR</option>
-                <option value="de">DE</option>
-              </Select>
-            </Field>
-            <Field label={t("act.signIn")} hint={t("act.signInHint")}>
-              <Select
-                value={form.auth_provider}
-                onChange={(event) => setForm({ ...form, auth_provider: event.target.value })}
-              >
-                <option value="unknown">—</option>
-                <option value="email">{t("act.providerEmail")}</option>
-                <option value="google">Google</option>
-                <option value="microsoft">Microsoft</option>
-                <option value="apple">Apple</option>
-                <option value="sso">SSO</option>
-              </Select>
-            </Field>
-            <Field label={t("a.accountState")}>
-              <Select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>
-                <option value="active">{t("dash.statusActive")}</option>
-                <option value="suspended">{t("dash.statusSuspended")}</option>
-              </Select>
-            </Field>
-            <Field label={t("dash.role")}>
-              <Select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
-                <option value="client">{t("role.client")}</option>
-                <option value="agent">{t("role.agent")}</option>
-                <option value="admin">{t("role.admin")}</option>
-              </Select>
-            </Field>
-            <Field label={t("dash.assignedAgent")}>
-              <Select
-                value={form.assigned_agent_email}
-                onChange={(event) => setForm({ ...form, assigned_agent_email: event.target.value })}
-              >
-                <option value="">—</option>
-                {data.staff.map((member) => (
-                  <option key={member.email} value={member.email}>{member.name}</option>
-                ))}
-              </Select>
-            </Field>
-            <div className="flex flex-wrap gap-2 sm:col-span-2">
-              <button type="submit" disabled={save.isPending} className={btn.primary}>
-                {save.isPending ? t("dash.saving") : t("dash.save")}
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await base44.auth.resetPasswordRequest(profile.user_email).catch(() => null);
-                  await logReset({ data: { email: profile.user_email } }).catch(() => null);
-                  invalidate();
-                  toast.success(t("dash.resetSent"));
-                }}
-                className={btn.ghost}
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                {t("dash.resetPassword")}
-              </button>
-            </div>
-            {["google", "microsoft", "apple", "sso"].includes(form.auth_provider) && (
-              <p className="text-[10.5px] leading-relaxed text-navy/45 sm:col-span-2">
-                {t("act.oauthPassword")}
-              </p>
-            )}
-          </form>
-        </Card>
+      <ClientTabs
+        value={tab}
+        onChange={setTab}
+        counts={{ document: data.documents?.length || 0, requests: data.requests?.length || 0 }}
+      />
 
-        <Card>
-          <CardHeader title={t("dash.sendNotification")} />
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!message.title.trim()) return;
-              send.mutate();
-            }}
-            className="space-y-3 p-5"
-          >
-            <Field label={t("dash.title")} required>
-              <Input value={message.title} onChange={(event) => setMessage({ ...message, title: event.target.value })} />
-            </Field>
-            <Field label={t("dash.description")}>
-              <Input value={message.body} onChange={(event) => setMessage({ ...message, body: event.target.value })} />
-            </Field>
-            <button type="submit" disabled={send.isPending} className={`${btn.primary} w-full`}>
-              <Mail className="h-3.5 w-3.5" />
-              {t("dash.send")}
-            </button>
-          </form>
-        </Card>
+      {tab === "info" && (
+        <InfoTab
+          t={t}
+          profile={profile}
+          form={form}
+          setForm={setForm}
+          lastComment={data.activity?.[0] || null}
+          save={save}
+          onSetStatus={setStatus}
+          onReview={reviewStatus}
+          onResetPassword={async () => {
+            await applicationClient.auth.resetPasswordRequest(profile.user_email).catch(() => null);
+            await logReset({ data: { email: profile.user_email } }).catch(() => null);
+            invalidate();
+            toast.success(t("dash.resetSent"));
+          }}
+        />
+      )}
 
-        <Card className="lg:col-span-2">
-          <CardHeader title={t("dash.cases")} subtitle={`${data.cases.length}`} />
-          {data.cases.length === 0 ? (
-            <p className="px-5 py-6 text-[11.5px] text-navy/45">{t("dash.noCases")}</p>
-          ) : (
-            <ul className="divide-y divide-dash-line">
-              {data.cases.map((record) => (
-                <li key={record.id}>
-                  <Link
-                    to="/admin/cases/$caseId"
-                    params={{ caseId: record.id }}
-                    className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-dash-bg/60"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-[12px] font-medium text-navy">
-                        {record.reference} · {record.title || record.platform}
-                      </span>
-                      <span className="block text-[10.5px] text-navy/45">
-                        {record.agent || "—"} · {formatDate(record.updated_date)}
-                      </span>
-                    </span>
-                    <StatusBadge namespace="case" value={record.status} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+      {tab === "note" && (
+        <NoteTab
+          t={t}
+          notes={data.notes || []}
+          note={note}
+          setNote={setNote}
+          addNote={addNote}
+          setPinned={setPinned}
+          removeNote={removeNote}
+        />
+      )}
 
-        <Card className="lg:col-span-2">
-          <CardHeader title={t("dash.documents")} subtitle={`${data.documents?.length || 0}`} />
-          {!data.documents?.length ? (
-            <p className="px-5 py-6 text-[11.5px] text-navy/45">{t("dash.noDocuments")}</p>
-          ) : (
-            <ul className="divide-y divide-dash-line">
-              {data.documents.map((document) => (
-                <li key={document.id} className="flex items-center justify-between gap-3 px-5 py-2.5">
-                  <span className="min-w-0">
-                    <span className="block truncate text-[11.5px] text-navy">{document.name}</span>
-                    <span className="block text-[10px] text-navy/40">
-                      {document.category} · {formatDate(document.created_date)}
-                    </span>
-                  </span>
-                  <StatusBadge namespace="doc" value={document.review_status} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+      {tab === "account" && (
+        <AccountTab
+          clientEmail={profile.user_email}
+          clientCountry={profile.country}
+          isDemo={!!profile.is_demo}
+          cases={data.cases}
+          crypto={data.crypto || []}
+          balances={data.balances}
+          linked={data.linked || []}
+          requests={data.accountRequests || []}
+          rates={rates.data}
+          onRefreshRates={refreshRates}
+          onChanged={invalidate}
+        />
+      )}
 
-        <div className="lg:col-span-2">
-          <ClientAssetsPanel
-            clientEmail={profile.user_email}
-            cases={data.cases}
-            records={data.crypto || []}
-            rates={rates.data}
-            onRefreshRates={refreshRates}
-          />
-        </div>
+      {tab === "contact" && (
+        <ContactTab t={t} profile={profile} presence={data.presence} language={language} />
+      )}
 
-        <div className="lg:col-span-2">
-          <ClientAddressPanel
-            clientEmail={profile.user_email}
-            cases={data.cases}
-            addresses={data.addresses || []}
-          />
-        </div>
+      {tab === "document" && (
+        <DocumentTab
+          t={t}
+          documents={data.documents || []}
+          addresses={data.addresses || []}
+          cases={data.cases}
+          clientEmail={profile.user_email}
+        />
+      )}
 
-        <div className="lg:col-span-2">
-          <PersonalWalletPanel clientEmail={profile.user_email} isDemo={!!profile.is_demo} />
-        </div>
-
-        <div className="lg:col-span-2">
-          <LinkedAccountsPanel rows={data.linked || []} onChanged={invalidate} />
-        </div>
-
-        <Card>
-          <CardHeader title={t("dash.activity")} subtitle={`${data.documentCount} ${t("dash.documentCount")}`} />
-          <ActivityFeed items={data.activity} emptyLabel={t("dash.noActivity")} />
-        </Card>
-      </div>
+      {tab === "requests" && <RequestsTab t={t} requests={data.requests || []} />}
     </div>
   );
 }

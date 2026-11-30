@@ -1,0 +1,63 @@
+{
+  "name": "ClientNote",
+  "type": "object",
+  "description": "An internal note an agent leaves on a client file. Never shown to the client. A note can be pinned so it stays at the top of the file.",
+  "properties": {
+    "client_email": {
+      "type": "string",
+      "description": "Client file the note belongs to"
+    },
+    "subject": {
+      "type": "string",
+      "description": "Short subject shown in the note list; the full note opens when the subject is clicked"
+    },
+    "body": {
+      "type": "string",
+      "description": "Note text"
+    },
+    "pinned": {
+      "type": "boolean",
+      "description": "Pinned notes stay at the top of the client file",
+      "default": false
+    },
+    "author_email": {
+      "type": "string",
+      "description": "Agent who wrote the note"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Display name of the agent who wrote the note"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "description": "Demonstration record",
+      "default": false
+    }
+  },
+  "required": [
+    "client_email",
+    "body"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

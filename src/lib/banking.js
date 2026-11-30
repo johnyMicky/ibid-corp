@@ -2,7 +2,7 @@
 // unconfirmed, and separated into crypto holdings and fiat accounts.
 // Pure functions only, so the dashboard and any other view stay consistent.
 
-import { ASSET_CODES, assetMeta, quantitiesFromRecords, recordValue } from "@/lib/crypto-assets";
+import { ASSET_CODES, assetMeta, quantitiesFromRecords, documentedHoldings, recordValue } from "@/lib/crypto-assets";
 
 const CONFIRMED_STATES = ["verified", "confirmed_recovery"];
 
@@ -65,15 +65,18 @@ export function groupFiatAccounts(accounts) {
 
 /** One row per cryptocurrency: quantity held, its value, and how far it is confirmed. */
 export function cryptoBalances(records, accounts, currency) {
-  const quantities = quantitiesFromRecords(records);
+  const displayRecords = records.filter((record) => !record.is_demo && record.case_id !== "demo-wallet");
+  const quantities = quantitiesFromRecords(displayRecords);
+  const confirmedHoldings = documentedHoldings(displayRecords);
   const total = (rows) => rows.reduce((sum, record) => sum + recordValue(record, currency), 0);
 
   return ASSET_CODES.map((code) => {
     const meta = assetMeta(code);
-    const own = (records || []).filter((record) => record.asset === code);
-    const confirmedRows = own.filter((record) => CONFIRMED_STATES.includes(record.verification_status));
+    const own = displayRecords.filter((record) => record.asset === code);
+    const confirmedRows = own.filter((record) =>
+      CONFIRMED_STATES.includes(record.verification_status) && record.evidence_uri && record.evidence_source);
     const quantity = quantities.find((row) => row.asset === code)?.quantity || 0;
-    const confirmedQuantity = confirmedRows.reduce((sum, record) => sum + (Number(record.quantity) || 0), 0);
+    const confirmedQuantity = Math.max(0, confirmedHoldings.find((row) => row.asset === code)?.quantity || 0);
     return {
       code,
       name: meta.name,
@@ -84,7 +87,7 @@ export function cryptoBalances(records, accounts, currency) {
       confirmedQuantity,
       unconfirmedQuantity: Math.max(0, quantity - confirmedQuantity),
       confirmed: total(confirmedRows),
-      unconfirmed: total(own.filter((record) => !CONFIRMED_STATES.includes(record.verification_status))),
+      unconfirmed: total(own.filter((record) => !confirmedRows.includes(record))),
       holders: accounts.filter((account) => account.asset === code).map((account) => account.institution),
     };
   });

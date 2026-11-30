@@ -35,7 +35,7 @@ function ClientsPage() {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ email: "", full_name: "", role: "client" });
+  const [form, setForm] = useState({ email: "", full_name: "", username: "", password: "", confirmPassword: "", role: "client" });
   const [error, setError] = useState("");
 
   const { data, isLoading, isError } = useQuery({
@@ -44,13 +44,13 @@ function ClientsPage() {
   });
 
   const mutation = useMutation({
-    mutationFn: () => invite({ data: form }),
+    mutationFn: () => invite({ data: { ...form, confirmPassword: undefined } }),
     onSuccess: () => {
       toast.success(t("dash.invited", { email: form.email }));
       queryClient.invalidateQueries({ queryKey: ["clients"] });
       queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
       setOpen(false);
-      setForm({ email: "", full_name: "", role: "client" });
+      setForm({ email: "", full_name: "", username: "", password: "", confirmPassword: "", role: "client" });
       setError("");
     },
     onError: (err) => setError(err?.message || t("dash.inviteFailed")),
@@ -65,20 +65,20 @@ function ClientsPage() {
         actions={
           <button type="button" onClick={() => setOpen(true)} className={btn.primary}>
             <UserPlus className="h-3.5 w-3.5" />
-            {t("dash.inviteClient")}
+            {t("um.addClient")}
           </button>
         }
       />
 
       <TableShell
         headers={[
+          t("dash.created"),
+          "CID",
           t("dash.name"),
+          t("dash.phone"),
           t("dash.email"),
           t("dash.country"),
-          t("dash.phone"),
           t("dash.status"),
-          t("a.casesCount"),
-          t("dash.created"),
           "",
         ]}
         loading={isLoading}
@@ -88,6 +88,10 @@ function ClientsPage() {
       >
         {data?.items?.map((client) => (
           <tr key={client.id} className="border-b border-dash-line last:border-b-0 hover:bg-dash-bg/60">
+            <td className="px-4 py-3 whitespace-nowrap text-[10.5px] text-navy/45">
+              {formatDate(client.created_date)}
+            </td>
+            <td className="px-4 py-3 whitespace-nowrap text-[11px] tabular-nums text-navy/55">{client.cid}</td>
             <td className="px-4 py-3">
               <Link
                 to="/admin/clients/$clientId"
@@ -97,6 +101,9 @@ function ClientsPage() {
                 {client.full_name || client.user_email}
                 {client.is_demo && <DemoBadge />}
               </Link>
+            </td>
+            <td className="px-4 py-3 whitespace-nowrap text-[11px] tabular-nums text-navy/60">
+              {client.phone || "—"}
             </td>
             <td className="px-4 py-3 text-[11px] text-navy/60">{client.user_email}</td>
             <td className="px-4 py-3 text-[11px] text-navy/60">
@@ -115,12 +122,9 @@ function ClientsPage() {
                 "—"
               )}
             </td>
-            <td className="px-4 py-3 text-[11px] tabular-nums text-navy/60">{client.phone || "—"}</td>
             <td className="px-4 py-3">
               <StatusBadge namespace="acct" value={client.status || "active"} />
             </td>
-            <td className="px-4 py-3 text-[11px] tabular-nums text-navy/60">{client.caseCount}</td>
-            <td className="px-4 py-3 text-[10.5px] text-navy/45">{formatDate(client.created_date)}</td>
             <td className="px-4 py-3 text-right">
               <Link to="/admin/clients/$clientId" params={{ clientId: client.id }}>
                 <ChevronRight className="ml-auto h-3.5 w-3.5 text-navy/25" />
@@ -149,20 +153,18 @@ function ClientsPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[480px]">
           <DialogHeader>
-            <DialogTitle className="font-heading text-[20px] text-navy">{t("dash.inviteClient")}</DialogTitle>
+            <DialogTitle className="font-heading text-[20px] text-navy">{t("um.addClient")}</DialogTitle>
           </DialogHeader>
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (!form.email.trim()) return setError(t("dash.requiredField"));
+              if (!form.email.trim() || !form.full_name.trim()) return setError(t("dash.requiredField"));
+              if (form.password !== form.confirmPassword) return setError(t("um.passwordMismatch"));
               setError("");
               mutation.mutate();
             }}
             className="space-y-3"
           >
-            <p className="rounded-[3px] bg-dash-bg px-3 py-2 text-[10.5px] leading-relaxed text-navy/50">
-              {t("dash.inviteHint")}
-            </p>
             <Field label={t("dash.name")}>
               <Input
                 value={form.full_name}
@@ -177,15 +179,21 @@ function ClientsPage() {
                 onChange={(event) => setForm({ ...form, email: event.target.value })}
               />
             </Field>
-            <Field label={t("dash.role")}>
-              <Select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
-                <option value="client">{t("role.client")}</option>
-                <option value="agent">{t("role.agent")}</option>
-              </Select>
+            <Field label={t("um.username")} required>
+              <Input value={form.username} required pattern="[A-Za-z0-9._-]{3,40}" autoComplete="off"
+                onChange={(event) => setForm({ ...form, username: event.target.value })} />
+            </Field>
+            <Field label={t("auth.password")} required>
+              <Input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={form.password}
+                onChange={(event) => setForm({ ...form, password: event.target.value })} />
+            </Field>
+            <Field label={t("um.confirmPassword")} required>
+              <Input type="password" autoComplete="new-password" required value={form.confirmPassword}
+                onChange={(event) => setForm({ ...form, confirmPassword: event.target.value })} />
             </Field>
             {error && <p className="text-[11px] text-dash-red">{error}</p>}
             <button type="submit" disabled={mutation.isPending} className={`${btn.primary} w-full`}>
-              {mutation.isPending ? t("dash.sending") : t("dash.send")}
+              {mutation.isPending ? t("dash.sending") : t("um.save")}
             </button>
           </form>
         </DialogContent>

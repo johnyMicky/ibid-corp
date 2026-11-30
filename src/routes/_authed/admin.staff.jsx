@@ -22,7 +22,7 @@ function StaffPage() {
   const invite = useServerFn(inviteUser);
 
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ email: "", full_name: "", role: "agent" });
+  const [form, setForm] = useState({ email: "", full_name: "", username: "", password: "", confirmPassword: "", role: "agent" });
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(null);
   const [details, setDetails] = useState({});
@@ -42,12 +42,12 @@ function StaffPage() {
   });
 
   const create = useMutation({
-    mutationFn: () => invite({ data: form }),
+    mutationFn: () => invite({ data: { ...form, confirmPassword: undefined } }),
     onSuccess: () => {
       toast.success(t("dash.invited", { email: form.email }));
       queryClient.invalidateQueries({ queryKey: ["staff"] });
       setOpen(false);
-      setForm({ email: "", full_name: "", role: "agent" });
+      setForm({ email: "", full_name: "", username: "", password: "", confirmPassword: "", role: "agent" });
       setError("");
     },
     onError: (err) => setError(err?.message || t("dash.inviteFailed")),
@@ -88,7 +88,7 @@ function StaffPage() {
         actions={
           <button type="button" onClick={() => setOpen(true)} className={btn.primary}>
             <UserPlus className="h-3.5 w-3.5" />
-            {t("dash.inviteStaff")}
+            {t("um.addStaff")}
           </button>
         }
       />
@@ -138,20 +138,18 @@ function StaffPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[480px]">
           <DialogHeader>
-            <DialogTitle className="font-heading text-[20px] text-navy">{t("dash.inviteStaff")}</DialogTitle>
+            <DialogTitle className="font-heading text-[20px] text-navy">{t("um.addStaff")}</DialogTitle>
           </DialogHeader>
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (!form.email.trim()) return setError(t("dash.requiredField"));
+              if (!form.email.trim() || !form.full_name.trim()) return setError(t("dash.requiredField"));
+              if (form.password !== form.confirmPassword) return setError(t("um.passwordMismatch"));
               setError("");
               create.mutate();
             }}
             className="space-y-3"
           >
-            <p className="rounded-[3px] bg-dash-bg px-3 py-2 text-[10.5px] leading-relaxed text-navy/50">
-              {t("dash.inviteHint")}
-            </p>
             <Field label={t("dash.name")}>
               <Input value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} />
             </Field>
@@ -163,6 +161,18 @@ function StaffPage() {
                 onChange={(event) => setForm({ ...form, email: event.target.value })}
               />
             </Field>
+            <Field label={t("um.username")} required>
+              <Input value={form.username} required pattern="[A-Za-z0-9._-]{3,40}" autoComplete="off"
+                onChange={(event) => setForm({ ...form, username: event.target.value })} />
+            </Field>
+            <Field label={t("auth.password")} required>
+              <Input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={form.password}
+                onChange={(event) => setForm({ ...form, password: event.target.value })} />
+            </Field>
+            <Field label={t("um.confirmPassword")} required>
+              <Input type="password" autoComplete="new-password" required value={form.confirmPassword}
+                onChange={(event) => setForm({ ...form, confirmPassword: event.target.value })} />
+            </Field>
             <Field label={t("dash.role")}>
               <Select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
                 <option value="agent">{t("role.agent")}</option>
@@ -172,7 +182,7 @@ function StaffPage() {
             </Field>
             {error && <p className="text-[11px] text-dash-red">{error}</p>}
             <button type="submit" disabled={create.isPending} className={`${btn.primary} w-full`}>
-              {create.isPending ? t("dash.sending") : t("dash.send")}
+              {create.isPending ? t("dash.sending") : t("um.save")}
             </button>
           </form>
         </DialogContent>

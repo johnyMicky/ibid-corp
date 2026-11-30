@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { assertAdmin, normalizeEmail, resolveActor, writeAudit } from "@/lib/dash-authz";
+import { assertAdmin, canSeeCase, normalizeEmail, resolveActor, writeAudit } from "@/lib/dash-authz";
 
 // A session counts as online for 90 seconds after its last authenticated
 // heartbeat. A gap longer than 30 minutes starts a new session.
@@ -10,8 +10,8 @@ const SESSION_GAP_MS = 30 * 60 * 1000;
 const TYPING_WINDOW_MS = 8 * 1000;
 
 const actorFor = async (context) => {
-  const base44 = context.getBase44();
-  return { base44, db: base44.asServiceRole, actor: await resolveActor(base44, context.user) };
+  const services = context.getServices();
+  return { services, db: services.data, actor: await resolveActor(services, context.user) };
 };
 
 const ms = (value) => {
@@ -192,6 +192,8 @@ export const getTyping = createServerFn({ method: "GET" })
   .validator(z.object({ caseId: z.string() }))
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
+    const matter = await db.entities.Case.get(data.caseId).catch(() => null);
+    if (!canSeeCase(actor, matter)) throw Object.assign(new Error("Forbidden"), { status: 403 });
     const rows = await db.entities.TypingState.filter({ case_id: data.caseId });
     const now = Date.now();
     return rows
@@ -204,6 +206,8 @@ export const touchTyping = createServerFn({ method: "POST" })
   .validator(z.object({ caseId: z.string() }))
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
+    const matter = await db.entities.Case.get(data.caseId).catch(() => null);
+    if (!canSeeCase(actor, matter)) throw Object.assign(new Error("Forbidden"), { status: 403 });
     const at = new Date().toISOString();
     const rows = await db.entities.TypingState.filter({ case_id: data.caseId, user_email: actor.email });
     if (rows[0]) {

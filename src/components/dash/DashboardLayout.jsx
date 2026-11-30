@@ -140,7 +140,7 @@ export function DashboardLayout({ variant = "client" }) {
               <Link
                 key={item.to}
                 to={item.to}
-                title={t(item.key)}
+                title={item.label || t(item.key)}
                 className={cn(
                   "relative mb-0.5 flex items-center gap-2.5 rounded-[3px] px-2.5 py-2 text-[12px] transition-colors",
                   active ? "bg-white/10 text-white" : "text-white/60 hover:bg-white/5 hover:text-white",
@@ -149,7 +149,7 @@ export function DashboardLayout({ variant = "client" }) {
               >
                 {active && <span className="absolute left-0 top-1.5 h-5 w-[2px] rounded-r bg-dash-red" />}
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!collapsed && <span className="truncate">{t(item.key)}</span>}
+                {!collapsed && <span className="truncate">{item.label || t(item.key)}</span>}
               </Link>
             );
           })}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, FileText, Upload } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { applicationClient } from "@/api/applicationClient";
 import { useI18n } from "@/lib/i18n";
 import { addDocument } from "@/lib/dash-fns";
 import { Card, CardHeader, DemoBadge, EmptyState, Field, Select, StatusBadge, btn, formatDate, inputClass } from "./primitives";
@@ -17,7 +17,7 @@ export function DocumentList({ documents, loading, emptyLabel, onReview, reviewO
     if (!document.file_uri) return;
     setBusy(document.id);
     try {
-      const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
+      const { signed_url } = await applicationClient.integrations.Core.CreateFileSignedUrl({
         file_uri: document.file_uri,
         expires_in: 300,
       });
@@ -95,7 +95,7 @@ export function DocumentUploader({ cases, defaultCaseId }) {
   const mutation = useMutation({
     mutationFn: async () => {
       setProgress("uploading");
-      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+      const { file_uri } = await applicationClient.integrations.Core.UploadPrivateFile({ file });
       return createDocument({
         data: { caseId, name: file.name, category, file_uri, size: file.size, mime: file.type },
       });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Exports every Base44 entity to JSON so it can be imported into Firestore.
 //
-//   npm i -D @base44/sdk
+// Install @base44/sdk only in a separate temporary directory and copy this script there.
 //   BASE44_APP_ID=... BASE44_API_TOKEN=... node scripts/migrate-export.mjs
 //
 // The token must belong to an administrator of the Base44 app. Output lands in
@@ -12,6 +12,8 @@ import { createClient } from "@base44/sdk";
 
 const ENTITIES = [
   "ClientProfile",
+  "ClientNote",
+  "StaffAccess",
   "Enquiry",
   "Case",
   "CryptoRecord",
@@ -59,22 +61,28 @@ async function exportEntity(name) {
 
   const rows = [];
   let cursor;
+  let offset = 0;
 
   for (;;) {
-    const page = await entity.list({ limit: PAGE, sort: "-created_date", ...(cursor ? { cursor } : {}) });
+    const page = cursor ? await entity.list({ limit: PAGE, sort: "-created_date", cursor })
+      : await entity.list("-created_date", PAGE, offset);
     const items = Array.isArray(page) ? page : (page?.items ?? []);
-    rows.push(...items);
+    const existing = new Set(rows.map(({ id }) => id));
+    if (items.length && items.every(({ id }) => existing.has(id))) throw new Error(`Pagination did not advance for ${name}`);
+    rows.push(...items.filter(({ id }) => !existing.has(id)));
     cursor = Array.isArray(page) ? undefined : page?.next_cursor;
-    if (!cursor) break;
+    if (cursor) continue;
+    if (!Array.isArray(page) || items.length < PAGE) break;
+    offset += items.length;
   }
 
-  await writeFile(`${OUT_DIR}/${name}.json`, JSON.stringify(rows, null, 2), "utf8");
+  await writeFile(`${OUT_DIR}/${name}.json`, JSON.stringify(rows, null, 2), { encoding: "utf8", mode: 0o600 });
   console.log(`  ${name}: ${rows.length} records`);
   return rows.length;
 }
 
 async function main() {
-  await mkdir(OUT_DIR, { recursive: true });
+  await mkdir(OUT_DIR, { recursive: true, mode: 0o700 });
   console.log(`Exporting from Base44 app ${appId} into ${OUT_DIR}`);
 
   let total = 0;

@@ -1,7 +1,7 @@
 {
   "name": "AccountRequest",
   "type": "object",
-  "description": "An additional Northmark account a client asked for: a split of one wallet of a crypto into another account, a new wallet for a crypto the client does not hold yet, a deposit into an account from a linked crypto wallet, or a withdrawal of a whole account to a linked crypto account. Requested by the client, confirmed by the desk.",
+  "description": "An additional IBID-CORP account a client asked for: a split of one wallet of a crypto into another account, a new wallet for a crypto the client does not hold yet, a deposit into an account from a linked crypto wallet, or a withdrawal of a whole account to a linked crypto account. Requested by the client, enabled by the desk.",
   "properties": {
     "client_email": {
       "type": "string",
@@ -64,6 +64,11 @@
         "yellow"
       ],
       "default": "active"
+    },
+    "client_enabled": {
+      "type": "boolean",
+      "description": "Set by the desk. Only an enabled account appears in the client's portal; a disabled one is hidden from the client until it is enabled again.",
+      "default": true
     },
     "currency": {
       "type": "string",

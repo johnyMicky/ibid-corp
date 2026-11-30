@@ -1,17 +1,20 @@
 import { Card, CardHeader } from "@/components/dash/primitives";
 import { useI18n } from "@/lib/i18n";
-import { fiat, tokenAmount } from "@/lib/crypto-assets";
+import { assetMeta, fiat, tokenAmount } from "@/lib/crypto-assets";
 import { CurrencyMark } from "@/components/dash/banking/CurrencyMark";
 
 /** Which cryptocurrency the balance is held in, with its confirmed share. */
-export function CryptoBalances({ groups, currency }) {
+export function CryptoBalances({ groups, totals, currency }) {
   const { t } = useI18n();
-  const rows = groups.filter((group) => group.quantity > 0 || group.confirmed + group.unconfirmed > 0);
-  const total = rows.reduce((sum, row) => sum + row.confirmed + row.unconfirmed, 0);
+  const rows = groups.map(({ code, coin, fiat: amounts }) => ({
+    ...assetMeta(code), code, quantity: coin.confirmed,
+    confirmed: amounts.confirmed, unconfirmed: amounts.unconfirmed, holders: [],
+  }));
+  const total = totals.confirmed;
 
   return (
     <Card>
-      <CardHeader title={t("bk.cryptoTitle")} subtitle={t("bk.cryptoSubtitle")} action={
+      <CardHeader title={t("ac.totalConfirmedBalance")} subtitle={t("bk.cryptoSubtitle")} action={
         <span className="font-heading text-[18px] leading-none tabular-nums text-navy">{fiat(total, currency)}</span>
       } />
       {rows.length === 0 ? (
@@ -36,7 +39,7 @@ export function CryptoBalances({ groups, currency }) {
                   <p className="text-[12px] tabular-nums text-navy">
                     {tokenAmount(row.quantity, row.decimals)} {row.code}
                   </p>
-                  <p className="text-[10px] tabular-nums text-navy/40">{fiat(row.confirmed + row.unconfirmed, currency)}</p>
+                  <p className="text-[10px] tabular-nums text-navy/40">{fiat(row.confirmed, currency)}</p>
                 </div>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[9.5px] tabular-nums">

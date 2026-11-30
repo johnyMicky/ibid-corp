@@ -8,7 +8,7 @@ import { toE164 } from "@/lib/phone";
 // service role is used exactly as the rest of the dashboard does, so a profile
 // an administrator created for an invited client is still readable by its owner.
 const ownProfile = async (context) => {
-  const db = context.getBase44().asServiceRole;
+  const db = context.getServices().data;
   const rows = await db.entities.ClientProfile.filter({ user_email: context.user.email });
   return { db, profile: rows[0] || null };
 };

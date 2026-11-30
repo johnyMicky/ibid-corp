@@ -1,0 +1,56 @@
+{
+  "name": "StaffAccess",
+  "type": "object",
+  "description": "The server-managed grant that gives an account its staff role. Only an administrator can create, change or delete one, so no profile field a user owns can confer privileges.",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "description": "Account the grant belongs to"
+    },
+    "role": {
+      "type": "string",
+      "description": "Staff role granted to the account",
+      "enum": [
+        "agent",
+        "admin",
+        "super_admin"
+      ],
+      "enumColors": [
+        "purple",
+        "green",
+        "red"
+      ],
+      "default": "agent"
+    },
+    "granted_by": {
+      "type": "string",
+      "description": "Administrator who last set the grant"
+    }
+  },
+  "required": [
+    "user_email",
+    "role"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

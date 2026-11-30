@@ -27,6 +27,22 @@
       "type": "string",
       "description": "Human readable detail of what changed"
     },
+    "previous_value": {
+      "type": "string",
+      "description": "Value the record carried before the change, kept for the audit trail"
+    },
+    "new_value": {
+      "type": "string",
+      "description": "Value written by the change"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Reason the administrator or agent gave for the change"
+    },
+    "evidence_uri": {
+      "type": "string",
+      "description": "Private storage URI of the evidence supporting the change"
+    },
     "case_id": {
       "type": "string",
       "description": "Case the entry belongs to, when there is one"

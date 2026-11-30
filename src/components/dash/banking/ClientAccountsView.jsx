@@ -14,6 +14,7 @@ import { MovementHistoryCard } from "@/components/dash/banking/MovementHistoryCa
 export function ClientAccountsView({
   currency = "USD",
   records = [],
+  balances,
   requests = [],
   clientEmail,
   requestsLoading,
@@ -50,21 +51,16 @@ export function ClientAccountsView({
     };
   });
 
-  const totals = rows.reduce(
-    (sum, row) => ({
-      total: sum.total + row.confirmed + row.unconfirmed,
-      confirmed: sum.confirmed + row.confirmed,
-      unconfirmed: sum.unconfirmed + row.unconfirmed,
-    }),
-    { total: 0, confirmed: 0, unconfirmed: 0 },
-  );
+  const recordTotals = balances.totals;
+  const coinGroups = balances.coinGroups;
 
   return (
     <div className="space-y-4">
       <NorthmarkAccountCard
         currency={currency}
         rows={rows}
-        totals={totals}
+        recordTotals={recordTotals}
+        coinGroups={coinGroups}
         updatedAt={updatedAt}
         onRefresh={onRefresh}
         refreshing={refreshing}

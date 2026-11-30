@@ -1,16 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import useClientPreview, { validatePreviewSearch } from "@/hooks/useClientPreview";
 import { Eye } from "lucide-react";
-import { getClientPreview } from "@/lib/preview-fns";
-import { listAccountRequests } from "@/lib/account-fns";
-import { listBankRequests } from "@/lib/bank-fns";
 import { useI18n } from "@/lib/i18n";
 import { Card, EmptyState, ErrorState, Loading, PageHeader } from "@/components/dash/primitives";
 import { ClientPreviewShell } from "@/components/dash/ClientPreviewShell";
 import { ClientAccountsView } from "@/components/dash/banking/ClientAccountsView";
 
 export const Route = createFileRoute("/_authed/client-preview_/accounts")({
+  validateSearch: validatePreviewSearch,
   head: () => ({ meta: [{ title: "Client accounts preview — IBID-CORP" }] }),
   component: PreviewAccountsPage,
 });
@@ -18,22 +15,7 @@ export const Route = createFileRoute("/_authed/client-preview_/accounts")({
 /** The client's accounts page as the client sees it, opened from the staff preview. */
 function PreviewAccountsPage() {
   const { t } = useI18n();
-  const load = useServerFn(getClientPreview);
-  const preview = useQuery({ queryKey: ["client-preview"], queryFn: () => load({ data: {} }) });
-  const fetchRequests = useServerFn(listAccountRequests);
-  const fetchBankRequests = useServerFn(listBankRequests);
-
-  const email = preview.data?.profile?.user_email || "";
-  const requests = useQuery({
-    queryKey: ["account-requests", email],
-    queryFn: () => fetchRequests({ data: { clientEmail: email } }),
-    enabled: Boolean(email),
-  });
-  const bankRequests = useQuery({
-    queryKey: ["bank-requests", email],
-    queryFn: () => fetchBankRequests({ data: { clientEmail: email } }),
-    enabled: Boolean(email),
-  });
+  const preview = useClientPreview();
 
   if (preview.isLoading) {
     return (
@@ -73,15 +55,10 @@ function PreviewAccountsPage() {
           readOnly
           currency={profile?.preferred_currency || "USD"}
           records={crypto}
+          balances={preview.data.balances}
           clientEmail={profile?.user_email}
-          requests={requests.data?.items || []}
-          requestsLoading={requests.isLoading}
-          requestsError={requests.isError}
-          onRetryRequests={() => requests.refetch()}
-          bankRequests={bankRequests.data?.items || []}
-          bankRequestsLoading={bankRequests.isLoading}
-          bankRequestsError={bankRequests.isError}
-          onRetryBankRequests={() => bankRequests.refetch()}
+          requests={preview.data.accountRequests}
+          bankRequests={preview.data.bankRequests}
           onRefresh={() => preview.refetch()}
           refreshing={preview.isFetching}
         />

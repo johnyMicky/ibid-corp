@@ -1,6 +1,6 @@
 import { ArrowLeft, Mail } from "lucide-react";
 import { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { applicationClient } from "@/api/applicationClient";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthLink, SubmitButton, authInputWithIconClass } from "@/components/auth/parts";
 import { safeReturnTo } from "@/lib/authReturnTo";
@@ -19,7 +19,7 @@ export function ForgotPasswordPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      await base44.auth.resetPasswordRequest(email);
+      await applicationClient.auth.resetPasswordRequest(email);
     } catch {
       // Same outcome either way.
     } finally {

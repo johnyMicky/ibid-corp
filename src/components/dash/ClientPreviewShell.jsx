@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Menu, Moon, Sun, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LANGUAGES, useI18n } from "@/lib/i18n";
 import { BrandLockup } from "@/components/site/BrandLockup";
 import { CLIENT_NAV } from "./nav";
+import ClientPreviewSelector from "@/components/dash/ClientPreviewSelector";
 
 /**
  * The client portal chrome exactly as a signed-in client sees it, with the menu
@@ -24,6 +25,7 @@ const PREVIEW_LINKS = {
 
 export function ClientPreviewShell({ profile, children }) {
   const { t, language, setLanguage } = useI18n();
+  const { clientId } = useSearch({ strict: false });
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dark, setDark] = useState(false);
@@ -106,7 +108,7 @@ export function ClientPreviewShell({ profile, children }) {
             );
             if (target) {
               return (
-                <Link key={item.to} to={target} className={className}>
+                <Link key={item.to} to={target} search={{ clientId: clientId || profile?.id }} className={className}>
                   {inner}
                 </Link>
               );
@@ -130,7 +132,8 @@ export function ClientPreviewShell({ profile, children }) {
             {!collapsed && t("dash.collapse")}
           </button>
           <Link
-            to="/admin"
+            to={profile?.id ? "/admin/clients/$clientId" : "/admin/clients"}
+            params={profile?.id ? { clientId: profile.id } : undefined}
             className={cn(
               "flex items-center gap-2 rounded-[3px] px-2.5 py-2 text-[11.5px] text-white/50 transition hover:bg-white/5 hover:text-white",
               collapsed && "lg:justify-center",
@@ -210,6 +213,10 @@ export function ClientPreviewShell({ profile, children }) {
               <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {t("pv.banner", { name: profile?.full_name || "—" })}
             </p>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <ClientPreviewSelector />
+              {profile?.id && <Link to="/admin/clients/$clientId" params={{ clientId: profile.id }} className="text-xs font-medium text-dash-red hover:underline">{t("pv.openClient")}</Link>}
+            </div>
             {children}
           </div>
         </main>

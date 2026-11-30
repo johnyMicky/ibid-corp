@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import useClientPreview, { validatePreviewSearch } from "@/hooks/useClientPreview";
 import { Eye, Plus } from "lucide-react";
-import { getClientPreview } from "@/lib/preview-fns";
+
 import { useI18n } from "@/lib/i18n";
 import { ClientPreviewShell } from "@/components/dash/ClientPreviewShell";
 import { PreviewFeeds } from "@/components/dash/preview/PreviewFeeds";
@@ -21,20 +20,17 @@ import { ConnectedAccounts } from "@/components/dash/banking/ConnectedAccounts";
 import { LinkedAccountsCard } from "@/components/dash/banking/LinkedAccountsLists";
 import { ColdWalletsList } from "@/components/dash/banking/ColdWalletsList";
 import { Card, EmptyState, ErrorState, Loading } from "@/components/dash/primitives";
-import { cryptoBalances, groupFiatAccounts, kindCounts, normalizeAccounts } from "@/lib/banking";
+import { groupFiatAccounts, kindCounts, normalizeAccounts } from "@/lib/banking";
 
 export const Route = createFileRoute("/_authed/client-preview")({
+  validateSearch: validatePreviewSearch,
   head: () => ({ meta: [{ title: "Client file preview — IBID-CORP" }] }),
   component: ClientPreviewPage,
 });
 
 function ClientPreviewPage() {
   const { t } = useI18n();
-  const load = useServerFn(getClientPreview);
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["client-preview"],
-    queryFn: () => load({ data: {} }),
-  });
+  const { data, isLoading, isError, refetch } = useClientPreview();
 
   if (isLoading) {
     return (
@@ -66,7 +62,6 @@ function ClientPreviewPage() {
 
   const currency = data.profile.preferred_currency || "USD";
   const accounts = normalizeAccounts(data.linked);
-  const cryptoRows = cryptoBalances(data.crypto, accounts, currency);
   const primaryCase = data.cases.find((row) => !["completed", "closed"].includes(row.status)) || data.cases[0] || null;
   const verified = data.wallets.length > 0 || accounts.some((account) => account.whitelisted);
 
@@ -100,10 +95,10 @@ function ClientPreviewPage() {
 
         <CaseMetricsStrip record={primaryCase} profile={data.profile} />
 
-        <BalanceOverview crypto={cryptoRows} counts={kindCounts(accounts)} currency={currency} />
+        <BalanceOverview balances={data.balances} counts={kindCounts(accounts)} currency={currency} />
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <CryptoBalances groups={cryptoRows} currency={currency} />
+          <CryptoBalances groups={data.balances.coinGroups} totals={data.balances.totals} currency={currency} />
           <FiatBalances groups={groupFiatAccounts(accounts)} />
         </div>
 

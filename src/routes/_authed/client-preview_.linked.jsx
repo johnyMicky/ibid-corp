@@ -1,14 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import useClientPreview, { validatePreviewSearch } from "@/hooks/useClientPreview";
 import { Eye } from "lucide-react";
-import { getClientPreview } from "@/lib/preview-fns";
 import { useI18n } from "@/lib/i18n";
 import { Card, EmptyState, ErrorState, Loading } from "@/components/dash/primitives";
 import { ClientPreviewShell } from "@/components/dash/ClientPreviewShell";
 import { LinkedAccountsPage } from "@/components/dash/links/LinkedAccountsPage";
 
 export const Route = createFileRoute("/_authed/client-preview_/linked")({
+  validateSearch: validatePreviewSearch,
   head: () => ({ meta: [{ title: "Client linked accounts preview — IBID-CORP" }] }),
   component: PreviewLinkedPage,
 });
@@ -16,8 +15,7 @@ export const Route = createFileRoute("/_authed/client-preview_/linked")({
 /** The client's linked accounts page as the client sees it, opened from the staff preview. */
 function PreviewLinkedPage() {
   const { t } = useI18n();
-  const load = useServerFn(getClientPreview);
-  const preview = useQuery({ queryKey: ["client-preview"], queryFn: () => load({ data: {} }) });
+  const preview = useClientPreview();
 
   if (preview.isLoading) {
     return (

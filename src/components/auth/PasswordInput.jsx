@@ -9,6 +9,8 @@ export function PasswordInput({
   autoComplete = "current-password",
   disabled,
   autoFocus,
+  minLength,
+  maxLength,
 }) {
   const [visible, setVisible] = useState(false);
   const { t } = useI18n();
@@ -27,6 +29,8 @@ export function PasswordInput({
         onChange={onChange}
         disabled={disabled}
         autoFocus={autoFocus}
+        minLength={minLength}
+        maxLength={maxLength}
         placeholder="••••••••"
         className="h-11 w-full rounded-[3px] border border-input bg-white pl-9 pr-10 text-[13px] text-navy transition-colors placeholder:text-navy/25 focus:border-slate-900/45 focus:outline-none focus:ring-2 focus:ring-slate-900/5 disabled:opacity-60"
         required

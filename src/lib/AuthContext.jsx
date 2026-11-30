@@ -1,7 +1,8 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useMemo } from "react";
-import { base44 } from "@/api/base44Client";
+import { applicationClient } from "@/api/applicationClient";
 import { currentUrl } from "@/lib/authReturnTo";
+import { currentIdentity } from "@/lib/firebase-client";
 
 /**
  * The visitor, resolved once per page load and cached in the router's QueryClient:
@@ -15,9 +16,9 @@ export const authQuery = queryOptions({
   queryKey: ["auth", "me"],
   queryFn: async () => {
     // No token means no session; /me could only answer 401.
-    if (!base44.auth.hasToken()) return { user: null, error: null };
+    if (!(await currentIdentity())) return { user: null, error: null };
     try {
-      return { user: await base44.auth.me(), error: null };
+      return { user: await applicationClient.auth.me(), error: null };
     } catch (err) {
       if (err?.data?.extra_data?.reason === "user_not_registered") {
         return { user: null, error: { type: "user_not_registered", message: "Not registered" } };
@@ -50,12 +51,12 @@ export function AuthProvider({ children }) {
       refresh: () => queryClient.fetchQuery({ ...authQuery, staleTime: 0 }),
       logout: () => {
         queryClient.setQueryData(authQuery.queryKey, { user: null, error: null });
-        base44.auth.logout(window.location.origin);
+        applicationClient.auth.logout(window.location.origin);
       },
       // Full-page sign-in: /login with the current page as the way back. A hard
       // navigation on purpose — on an app served behind the platform login the
       // platform answers /login itself; an app with its own auth pages serves its /login route.
-      navigateToLogin: () => base44.auth.redirectToLogin(currentUrl()),
+      navigateToLogin: () => applicationClient.auth.redirectToLogin(currentUrl()),
     }),
     [data, error, isPending, queryClient],
   );

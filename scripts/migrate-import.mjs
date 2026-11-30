@@ -8,34 +8,20 @@
 // Rules it follows:
 //   - passwords, tokens and hashes are never written (they are not in the export)
 //   - demonstration balances are skipped unless --include-demo is passed
-//   - documents are merged by id, so a re-run does not duplicate anything
-//   - created_date / updated_date and the other date fields become Timestamps
+//   - existing document IDs are skipped on a re-run
+//   - date strings keep their original representation for the existing routes
 
 import { readFile } from "node:fs/promises";
 import { initializeApp, cert, applicationDefault } from "firebase-admin/app";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { getFirestore } from "firebase-admin/firestore";
 
 const SOURCE_DIR = "migration/base44-export";
 const DRY_RUN = process.argv.includes("--dry-run");
 const INCLUDE_DEMO = process.argv.includes("--include-demo");
 
-const DATE_FIELDS = new Set([
-  "created_date",
-  "updated_date",
-  "linked_at",
-  "whitelisted_at",
-  "balance_synced_at",
-  "added_date",
-  "opened_date",
-  "transaction_date",
-  "verified_date",
-  "reviewed_at",
-  "issued_at",
-  "requested_at",
-]);
-
 const COLLECTIONS = {
   ClientProfile: "clientProfiles",
+  ClientNote: "clientNotes",
   Enquiry: "enquiries",
   Case: "cases",
   CryptoRecord: "cryptoRecords",
@@ -61,6 +47,8 @@ const COLLECTIONS = {
   Notification: "notifications",
 };
 
+const FILE_FIELDS = new Set(["file_uri", "document_uri", "funds_uri", "attachment_uri", "evidence_uri"]);
+
 const PRIVATE_KEYS = new Set([
   "password",
   "password_hash",
@@ -74,6 +62,8 @@ const PRIVATE_KEYS = new Set([
   "privateKey",
   "otp",
   "mfa_secret",
+  "auth_uid",
+  "trading_history_verified",
 ]);
 
 function initApp() {
@@ -84,16 +74,13 @@ function initApp() {
   if (projectId && clientEmail && privateKey) {
     return initializeApp({ credential: cert({ projectId, clientEmail, privateKey }), projectId });
   }
-  return initializeApp({ credential: applicationDefault() });
+  return initializeApp({ credential: applicationDefault(), projectId });
 }
 
 function toValue(key, value) {
-  if (value === null || value === undefined) return value;
   if (PRIVATE_KEYS.has(key)) return undefined;
-  if (DATE_FIELDS.has(key) && typeof value === "string") {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : Timestamp.fromDate(date);
-  }
+  if (FILE_FIELDS.has(key) && typeof value === "string" && !/^private\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/.test(value)) return "";
+  if (value === null || value === undefined) return value;
   if (Array.isArray(value)) return value.map((item) => (item && typeof item === "object" ? clean(item) : item));
   if (value && typeof value === "object") return clean(value);
   return value;
@@ -137,15 +124,33 @@ async function importCollection(db, entityName) {
 
   let written = 0;
   for (const row of rows) {
+    if (row.is_demo && !INCLUDE_DEMO) continue;
     const id = row.id;
-    if (!id) {
+    if (typeof id !== "string" || !id || id.includes("/") || id === "." || id === "..") {
       console.warn(`  ${entityName}: record without id skipped`);
       continue;
     }
     const data = clean(row);
     delete data.id;
+    if (entityName === "ClientProfile" && !data.is_demo) {
+      data.status = "suspended";
+    }
+    if (!data.is_demo && entityName === "DocumentRequest" && data.status === "issued" && !data.evidence_uri) {
+      data.status = "requested";
+      data.issued_at = "";
+      data.body = "Legacy request. Supporting documents must be reviewed before issuance.";
+    }
+    if (!data.is_demo && entityName === "CryptoRecord" && data.trading_history?.length) {
+      data.trading_history_simulated = true;
+    }
     if (!DRY_RUN) {
-      await db.collection(collection).doc(id).set(data, { merge: true });
+      try {
+        await db.collection(collection).doc(id).create(data);
+      } catch (error) {
+        if (error.code !== 6) throw error;
+        console.log(`  ${entityName} ${id}: already imported, skipped`);
+        continue;
+      }
     }
     written += 1;
   }
@@ -155,8 +160,8 @@ async function importCollection(db, entityName) {
 }
 
 async function main() {
-  initApp();
-  const db = getFirestore();
+  if (!DRY_RUN && !process.env.FIREBASE_PROJECT_ID) throw new Error("Set FIREBASE_PROJECT_ID for the target project");
+  const db = DRY_RUN ? null : getFirestore(initApp());
   console.log(`Importing from ${SOURCE_DIR}${DRY_RUN ? " (dry run, nothing written)" : ""}`);
 
   let total = 0;
@@ -165,10 +170,10 @@ async function main() {
   }
 
   console.log(`Done. ${total} records processed.`);
-  console.log("Next: create the Auth users and send password-reset links (MIGRATION.md §6).");
+  console.log("Next: provision Firebase accounts and migrate private attachments as described in MIGRATION.md.");
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.error("Import failed:", error.code || error.message);
   process.exit(1);
 });

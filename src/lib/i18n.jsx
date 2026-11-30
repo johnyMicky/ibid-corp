@@ -9,6 +9,7 @@ import { LINK_DICTIONARIES } from "@/lib/dash-i18n-links";
 import { ACCOUNT_DICTIONARIES } from "@/lib/dash-i18n-accounts";
 import { EXCHANGE_DICTIONARIES } from "@/lib/dash-i18n-exchange";
 import { FIAT_DICTIONARIES } from "@/lib/dash-i18n-fiat";
+import { USERS_DICTIONARIES } from "@/lib/dash-i18n-users";
 import { LANGUAGE_COOKIE, LANGUAGE_STORAGE_KEY as STORAGE_KEY, SUPPORTED_LANGUAGES } from "@/lib/language";
 
 export const LANGUAGES = [
@@ -445,44 +446,38 @@ const DICTIONARIES = {
 };
 
 // Dashboard namespaces are merged in rather than duplicated in the site dictionary.
-for (const code of Object.keys(DASH_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], DASH_DICTIONARIES[code]);
-}
+// Several files contribute to the same namespace (bk.* is shared by the preview
+// and the banking vocabulary), so each namespace is merged entry by entry rather
+// than replaced whole, which would drop the other file's keys.
+const DASH_GROUPS = [
+  DASH_DICTIONARIES,
+  EXT_DICTIONARIES,
+  CRYPTO_DICTIONARIES,
+  WALLET_DICTIONARIES,
+  FORM_DICTIONARIES,
+  PREVIEW_DICTIONARIES,
+  LINK_DICTIONARIES,
+  ACCOUNT_DICTIONARIES,
+  EXCHANGE_DICTIONARIES,
+  FIAT_DICTIONARIES,
+  USERS_DICTIONARIES,
+];
 
-for (const code of Object.keys(EXT_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], EXT_DICTIONARIES[code]);
-}
+const mergeNamespaces = (target, source) => {
+  for (const [namespace, entries] of Object.entries(source)) {
+    const isGroup = entries && typeof entries === "object" && !Array.isArray(entries);
+    if (isGroup && target[namespace] && typeof target[namespace] === "object") {
+      target[namespace] = { ...target[namespace], ...entries };
+    } else {
+      target[namespace] = entries;
+    }
+  }
+};
 
-for (const code of Object.keys(CRYPTO_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], CRYPTO_DICTIONARIES[code]);
-}
-
-for (const code of Object.keys(WALLET_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], WALLET_DICTIONARIES[code]);
-}
-
-for (const code of Object.keys(FORM_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], FORM_DICTIONARIES[code]);
-}
-
-for (const code of Object.keys(PREVIEW_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], PREVIEW_DICTIONARIES[code]);
-}
-
-for (const code of Object.keys(LINK_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], LINK_DICTIONARIES[code]);
-}
-
-for (const code of Object.keys(ACCOUNT_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], ACCOUNT_DICTIONARIES[code]);
-}
-
-for (const code of Object.keys(EXCHANGE_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], EXCHANGE_DICTIONARIES[code]);
-}
-
-for (const code of Object.keys(FIAT_DICTIONARIES)) {
-  Object.assign(DICTIONARIES[code], FIAT_DICTIONARIES[code]);
+for (const group of DASH_GROUPS) {
+  for (const code of Object.keys(group)) {
+    mergeNamespaces(DICTIONARIES[code], group[code]);
+  }
 }
 
 function resolve(dictionary, path) {

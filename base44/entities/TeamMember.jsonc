@@ -17,7 +17,21 @@
     },
     "email": {
       "type": "string",
-      "description": "Contact email"
+      "description": "Contact email",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "photo_url": {
       "type": "string",
