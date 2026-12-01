@@ -75,6 +75,12 @@ export const OFFICES = [
     focus: "Tracing, investigation and legal evidence",
     hours: "Mon–Fri, 09:00–18:00 GMT",
   },
+  {
+    city: "Ocean Shores",
+    country: "United States",
+    role: "US office",
+    address: "441 Ocean Shores Blvd NW, Ocean Shores, WA 98569-9754",
+  },
 ];
 
 export const TEAM = [
