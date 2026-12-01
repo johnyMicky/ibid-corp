@@ -4,7 +4,7 @@ import { FOOTER_COLUMNS } from "@/data/site";
 import { useI18n } from "@/lib/i18n";
 import { BrandLockup } from "./BrandLockup";
 
-const DEFAULT_PHONE = "+44 20 7946 0000";
+const DEFAULT_PHONE = "+33 1 62 15 82 24";
 const DEFAULT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || "enquiries@ibid-corp.com";
 
 export function SiteFooter({ content }) {
