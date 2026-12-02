@@ -53,7 +53,7 @@ async function userRows(criteria = {}, sort, limit) {
     } while (page);
   }
   return ordered(users.map((user) => ({
-    id: user.uid, email: user.email, full_name: user.displayName,
+    id: user.uid, email: user.email, full_name: user.displayName, disabled: user.disabled,
     created_date: user.metadata.creationTime ? new Date(user.metadata.creationTime).toISOString() : null,
     last_login: user.metadata.lastSignInTime ? new Date(user.metadata.lastSignInTime).toISOString() : null,
   })).filter((row) => matches(row, criteria)), sort, limit);

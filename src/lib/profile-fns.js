@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { isCountryCode } from "@/lib/countries";
+import { ensureRegistrationProfile } from "./registration-profile.server";
 import { toE164 } from "@/lib/phone";
 
 // The caller's own client profile, resolved by their signed-in email. The
@@ -45,15 +46,8 @@ export const completeMyProfile = createServerFn({ method: "POST" })
     const { db, profile } = await ownProfile(context);
     const fullName = profile?.full_name || data.full_name || context.user.full_name || "";
 
-    if (!profile) {
-      return db.entities.ClientProfile.create({
-        user_email: context.user.email,
-        full_name: fullName,
-        country,
-        phone,
-        role: "client",
-      });
-    }
+    const target = profile || await ensureRegistrationProfile(context.user, { full_name: fullName, country, phone });
+    if (!target) throw Object.assign(new Error("Client profile unavailable"), { status: 403 });
 
-    return db.entities.ClientProfile.update(profile.id, { country, phone, full_name: fullName });
+    return db.entities.ClientProfile.update(target.id, { country, phone, full_name: target.full_name || fullName });
   });

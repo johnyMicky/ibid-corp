@@ -1,5 +1,6 @@
 import { adminAuth } from "./firebase-admin.server.js";
 import { verifyUpload } from "./files.server";
+import { ensureRegistrationProfile } from "./registration-profile.server";
 import { sendClientVerification } from "./client-verification.server";
 import { provisionAccount } from "./provision-account.server";
 import { createServerFn } from "@tanstack/react-start";
@@ -277,10 +278,19 @@ export const listClients = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
     assertStaff(actor);
-    const [profiles, cases] = await Promise.all([
+    const [profiles, cases, users] = await Promise.all([
       db.entities.ClientProfile.filter(actor.isAdmin ? {} : { assigned_agent_email: actor.email }),
       db.entities.Case.filter(caseFilterFor(actor)),
+      actor.isAdmin ? db.entities.User.list() : [],
     ]);
+    const known = new Set(profiles.map((profile) => normalizeEmail(profile.user_email)));
+    const registrations = users.filter((user) => user.email && !known.has(normalizeEmail(user.email)));
+    // Limit concurrent Firestore reconciliation for older registrations.
+    for (let offset = 0; offset < registrations.length; offset += 20) {
+      const added = await Promise.all(registrations.slice(offset, offset + 20).map((user) => ensureRegistrationProfile(user)));
+      const ids = new Set(profiles.map((profile) => profile.id));
+      profiles.push(...added.filter((profile) => profile && !ids.has(profile.id)));
+    }
     const clients = profiles.filter(
       (profile) => (profile.role || "client") === "client" && !profile.archived,
     );
