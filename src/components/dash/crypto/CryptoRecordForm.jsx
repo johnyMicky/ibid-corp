@@ -42,6 +42,7 @@ const EMPTY = {
   exchanges: [],
   lostAmount: "",
   targetAmount: "",
+  confirmedAmount: "",
   unconfirmedProfit: "",
   transactionEndDate: "",
   description: "",
@@ -334,6 +335,7 @@ export function CryptoRecordForm({
     exchange: form.exchanges.join(", "),
     lostAmount: Number(form.lostAmount) || 0,
     targetAmount: isMovement ? 0 : Number(form.targetAmount) || 0,
+    confirmedAmount: isResearch ? Number(form.confirmedAmount) || 0 : 0,
     unconfirmedProfit: isMovement ? 0 : Number(form.unconfirmedProfit) || 0,
     // A withdrawal/deposit record carries the history of its own amount.
     tradingHistory: isMovement ? movementHistory : [],
@@ -371,7 +373,7 @@ export function CryptoRecordForm({
       setError(t("cr.invalidQuantity"));
       return false;
     }
-    if (["verified", "confirmed_recovery"].includes(form.verificationStatus) && (!form.evidenceSource.trim() || !evidenceFile)) {
+    if ((["verified", "confirmed_recovery"].includes(form.verificationStatus) || (isResearch && Number(form.confirmedAmount) > 0)) && (!form.evidenceSource.trim() || !evidenceFile)) {
       setError(t("val.evidenceRequired"));
       return false;
     }
@@ -628,17 +630,17 @@ export function CryptoRecordForm({
             </Field>
             <Field
               label={`${t(
-                isResearch ? "cr.targetOptional" : isTrading ? "cr.targetBalance" : "cr.targetAmountBase",
+                isResearch ? "cr.confirmedAmount" : isTrading ? "cr.targetBalance" : "cr.targetAmountBase",
               )} (${amountCurrency})`}
-              hint={usdSide(form.targetAmount) || undefined}
+              hint={usdSide(isResearch ? form.confirmedAmount : form.targetAmount) || undefined}
             >
               <Input
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                value={toDisplay(form.targetAmount)}
+                value={toDisplay(isResearch ? form.confirmedAmount : form.targetAmount)}
                 onChange={(event) =>
-                  setForm({ ...form, targetAmount: toUsd(sanitizeAmount(event.target.value)) })
+                  setForm({ ...form, [isResearch ? "confirmedAmount" : "targetAmount"]: toUsd(sanitizeAmount(event.target.value)) })
                 }
                 placeholder="0.00"
               />

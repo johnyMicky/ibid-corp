@@ -12,9 +12,7 @@ import { Field, Input, btn } from "../primitives";
 import { AssetIcon } from "./AssetIcon";
 
 /**
- * The three figures a case carries, corrected by hand on the records behind
- * them. The confirmed profit is not typed: it is the profit the record's own
- * activity realises, shown beside the inputs.
+ * Staff can correct the reported figures and document a confirmed amount.
  */
 export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
   const { t } = useI18n();
@@ -38,7 +36,7 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
           record.id,
           {
             lost: record.lost_amount ? String(record.lost_amount) : "",
-            target: record.target_amount ? String(record.target_amount) : "",
+            confirmed: record.confirmed_amount ? String(record.confirmed_amount) : "",
             unconfirmed: record.unconfirmed_profit ? String(record.unconfirmed_profit) : "",
           },
         ]),
@@ -56,11 +54,15 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
         const current = values[record.id] || {};
         return (
           (Number(current.lost) || 0) !== (Number(record.lost_amount) || 0) ||
-          (Number(current.target) || 0) !== (Number(record.target_amount) || 0) ||
+          (Number(current.confirmed) || 0) !== (Number(record.confirmed_amount) || 0) ||
           (Number(current.unconfirmed) || 0) !== (Number(record.unconfirmed_profit) || 0)
         );
       });
-      if (changed.some((record) => !record.is_demo && !record.evidence_uri) && !evidenceFile) {
+      if (!evidenceFile && changed.some((record) => {
+        const confirmed = Number(values[record.id]?.confirmed) || 0;
+        return (!record.is_demo && !record.evidence_uri) ||
+          (confirmed > 0 && confirmed !== (record.confirmed_amount ?? 0));
+      })) {
         throw new Error(t("val.evidenceRequired"));
       }
       const evidence = changed.length && evidenceFile
@@ -71,7 +73,7 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
           data: {
             id: record.id,
             lostAmount: Number(current.lost) || 0,
-            targetAmount: Number(current.target) || 0,
+            confirmedAmount: Number(current.confirmed) || 0,
             unconfirmedProfit: Number(current.unconfirmed) || 0,
             reason: reason.trim(),
             evidenceUri: evidence?.file_uri,
@@ -133,12 +135,12 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
                       placeholder="0.00"
                     />
                   </Field>
-                  <Field label={t("cr.targetBalance")}>
+                  <Field label={t("cr.confirmedAmount")} hint={record.target_amount > 0 ? `${t("cr.targetAmountBase")}: ${fiat(record.target_amount, "USD")}` : undefined}>
                     <Input
                       type="text"
                       inputMode="decimal"
-                      value={current.target ?? ""}
-                      onChange={(event) => setField(record.id, "target", event.target.value)}
+                      value={current.confirmed ?? ""}
+                      onChange={(event) => setField(record.id, "confirmed", event.target.value)}
                       placeholder="0.00"
                     />
                   </Field>

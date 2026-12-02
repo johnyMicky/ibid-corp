@@ -10,7 +10,6 @@ export async function buildClientBalances(records = [], selectedCurrency = "USD"
   const toFiat = (totals) => ({
     ...totals,
     lost: convertFiat(totals.lost, "USD", currency, fx),
-    target: convertFiat(totals.target, "USD", currency, fx),
     confirmed: convertFiat(totals.confirmed, "USD", currency, fx),
     unconfirmed: convertFiat(totals.unconfirmed, "USD", currency, fx),
   });

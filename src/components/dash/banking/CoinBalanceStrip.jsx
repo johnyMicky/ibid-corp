@@ -11,21 +11,13 @@ export function CoinBalanceStrip({ groups = [], totals, currency = "USD", update
 
   return (
     <div className="grid gap-px bg-dash-line sm:grid-cols-2 xl:grid-cols-3">
-      <div className="grid gap-px bg-dash-line sm:col-span-2 sm:grid-cols-2 xl:col-span-3 xl:grid-cols-4">
+      <div className="grid gap-px bg-dash-line sm:col-span-2 sm:grid-cols-3 xl:col-span-3">
         <div className="bg-white px-5 py-4">
           <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
             {t("ac.totalSourceOfFunds")}
           </p>
           <p className="mt-2 font-heading text-[22px] leading-none tabular-nums text-navy">
             {fiat(totals.lost, currency)}
-          </p>
-        </div>
-        <div className="bg-white px-5 py-4">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
-            {t("ac.totalTargetAmount")}
-          </p>
-          <p className="mt-2 font-heading text-[22px] leading-none tabular-nums text-navy">
-            {fiat(totals.target, currency)}
           </p>
         </div>
         <div className="bg-white px-5 py-4">

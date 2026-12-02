@@ -22,7 +22,18 @@ test("demonstration and unsupported entries never count as documented holdings",
 test("generated results and replaced records never count as documented trading profits", () => {
   const record = { id: "older", lost_amount: 120, target_amount: 150, verification_status: "verified", evidence_source: "Statement", evidence_uri: "example", trading_history: [{ profit: 500 }], trading_history_verified: true };
   const corrected = { ...record, id: "newer", supersedes: "older", lost_amount: 100, target_amount: 200, unconfirmed_profit: 20, trading_history_simulated: true };
-  assert.deepEqual(caseTotals([record, corrected, { target_amount: 50, unconfirmed_profit: 5 }]), { lost: 100, target: 250, confirmed: 0, unconfirmed: 25, count: 2 });
+  assert.deepEqual(caseTotals([record, corrected, { target_amount: 50, unconfirmed_profit: 5 }]), { lost: 100, confirmed: 0, unconfirmed: 25, count: 2 });
+});
+
+test("confirmed totals require amount-specific evidence and exclude demonstration records", () => {
+  const confirmation = { confirmed_amount: 40, confirmed_evidence_source: "Bank statement", confirmed_evidence_uri: "example" };
+  assert.equal(caseTotals([
+    { id: "one", ...confirmation },
+    { id: "two", ...confirmation, confirmed_amount: 60 },
+    { id: "three", ...confirmation, is_demo: true },
+    { id: "four", ...confirmation, confirmed_evidence_uri: "" },
+    { id: "five", target_amount: 300 },
+  ]).confirmed, 100);
 });
 
 test("market data falls back to Coinbase, with ECB conversion and a priced USDT", async (context) => {
