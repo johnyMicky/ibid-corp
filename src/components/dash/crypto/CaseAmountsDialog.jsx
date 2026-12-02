@@ -1,4 +1,3 @@
-import { applicationClient } from "@/api/applicationClient";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,17 +18,13 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
   const queryClient = useQueryClient();
   const save = useServerFn(updateRecordAmounts);
   const [values, setValues] = useState({});
-  const [reason, setReason] = useState("");
   const [error, setError] = useState("");
-  const [evidenceFile, setEvidenceFile] = useState(null);
 
   const records = matter?.records || [];
 
   useEffect(() => {
     if (!open) return;
     setError("");
-    setReason("");
-    setEvidenceFile(null);
     setValues(
       Object.fromEntries(
         records.map((record) => [
@@ -50,7 +45,6 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (reason.trim().length < 5) throw new Error(t("cr.reasonRequired"));
       const changed = records.filter((record) => {
         const current = values[record.id] || {};
         return (
@@ -64,16 +58,6 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
         const confirmed = Number(current.confirmed) || 0;
         return confirmed > 0 && confirmed !== (record.confirmed_amount ?? 0) && !current.departmentConfirmed;
       })) throw new Error(t("cr.departmentConfirmed"));
-      if (!evidenceFile && changed.some((record) => {
-        const current = values[record.id];
-        return !record.is_demo && !record.evidence_uri &&
-          ((Number(current.lost) || 0) !== (Number(record.lost_amount) || 0) ||
-           (Number(current.unconfirmed) || 0) !== (Number(record.unconfirmed_profit) || 0));
-      })) {
-        throw new Error(t("val.evidenceRequired"));
-      }
-      const evidence = changed.length && evidenceFile
-        ? await applicationClient.integrations.Core.UploadPrivateFile({ file: evidenceFile }) : null;
       for (const record of changed) {
         const current = values[record.id] || {};
         await save({
@@ -83,8 +67,6 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
             confirmedAmount: Number(current.confirmed) || 0,
             departmentConfirmed: current.departmentConfirmed ? true : undefined,
             unconfirmedProfit: Number(current.unconfirmed) || 0,
-            reason: reason.trim(),
-            evidenceUri: evidence?.file_uri,
           },
         });
       }
@@ -174,19 +156,6 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
           })}
         </div>
 
-        <Field label={t("cr.correctionReason")} hint={t("cr.amountCorrectionHint")} required>
-          <Input
-            type="text"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            placeholder={t("cr.correctionPlaceholder")}
-          />
-        </Field>
-
-        <Field label={t("um.supportingDocument")}>
-          <Input type="file" onChange={(event) => setEvidenceFile(event.target.files?.[0] || null)} />
-        </Field>
-
         {error && <p className="text-[11px] leading-relaxed text-dash-red">{error}</p>}
 
         <DialogFooter className="flex-row items-center justify-end gap-2">
@@ -196,7 +165,7 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
           <button
             type="button"
             onClick={() => mutation.mutate()}
-            disabled={mutation.isPending || !records.length || reason.trim().length < 5}
+            disabled={mutation.isPending || !records.length}
             className={btn.primary}
           >
             {mutation.isPending ? t("dash.saving") : t("val.save")}

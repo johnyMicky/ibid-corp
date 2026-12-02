@@ -427,11 +427,6 @@ export const updateRecordAmounts = createServerFn({ method: "POST" })
       confirmedAmount: z.number().min(0).max(1_000_000_000).optional(),
       departmentConfirmed: z.literal(true).optional(),
       unconfirmedProfit: z.number().min(0).max(1_000_000_000).optional(),
-      // Every correction to a recorded figure carries its reason and, when one
-      // exists, the evidence behind it. Both are written to the audit trail with
-      // the previous and the new value and the administrator's identity.
-      reason: z.string().trim().min(5).max(1000),
-      evidenceUri: z.string().max(500).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -458,13 +453,6 @@ export const updateRecordAmounts = createServerFn({ method: "POST" })
     }
     if (data.unconfirmedProfit !== undefined && round(data.unconfirmedProfit, 2) !== (record.unconfirmed_profit ?? 0)) patch.unconfirmed_profit = round(data.unconfirmedProfit, 2);
     if (!Object.keys(patch).length) return record;
-    if (data.evidenceUri) await verifyUpload(context.user.id, data.evidenceUri);
-    if (["lost_amount", "target_amount", "unconfirmed_profit"].some((field) => field in patch) &&
-        !record.is_demo && !data.evidenceUri && !record.evidence_uri) {
-      throw Object.assign(new Error("Attach supporting evidence before changing the figures"), { status: 400 });
-    }
-    if (data.evidenceUri) patch.evidence_uri = data.evidenceUri;
-
     const previous = {
       lost_amount: record.lost_amount ?? 0,
       target_amount: record.target_amount ?? 0,
@@ -484,8 +472,10 @@ export const updateRecordAmounts = createServerFn({ method: "POST" })
         confirmed_amount: saved.confirmed_amount ?? 0,
         unconfirmed_profit: saved.unconfirmed_profit ?? 0,
       }),
-      reason: data.reason,
-      evidence_uri: data.evidenceUri || record.evidence_uri || "",
+      reason: data.departmentConfirmed && patch.confirmed_amount > 0
+        ? "Department confirmation recorded by administrator"
+        : "Case amounts updated",
+      evidence_uri: record.evidence_uri || "",
       case_id: record.case_id,
       client_email: record.client_email,
       is_demo: record.is_demo,
