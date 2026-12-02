@@ -18,6 +18,11 @@ export const submitEnquiry = createServerFn({ method: "POST" })
     const ip = getRequest().headers.get("x-vercel-forwarded-for") || "local";
     await limitRequest("enquiry", ip, 10);
     const reference = `NR-${new Date().getUTCFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`;
-    await entities.Enquiry.create({ ...data, reference, status: "new", is_demo: true });
+    await entities.Enquiry.create({
+      ...data,
+      reference,
+      status: "new",
+      is_demo: process.env.VERCEL_ENV !== "production",
+    });
     return { reference };
   });
