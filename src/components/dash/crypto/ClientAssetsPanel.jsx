@@ -68,6 +68,12 @@ export function ClientAssetsPanel({ clientEmail, clientCountry, cases = [], reco
           scope="research"
           clientEmail={clientEmail}
           pageSize={5}
+          superseded={new Set(records.map((record) => record.supersedes).filter(Boolean))}
+          onEditAmounts={(record) => {
+            const matter = cases.find((item) => item.id === record.case_id);
+            if (matter) setAmountsCase({ ...matter, records: [record] });
+          }}
+          onDeleteRecord={canDeleteRecord ? setRemoving : undefined}
           onCorrect={(record) => {
             setCorrecting(record);
             setRecordCase(null);

@@ -115,7 +115,7 @@ export function CryptoRecordForm({
   // A withdrawal/deposit record documents one movement of one amount, so it asks
   // for that amount and its period only, and carries the history of the amount.
   const isMovement = form.recordType === "deposit_withdrawal";
-  const showsConfirmedAmount = isResearch || correcting;
+  const showsConfirmedAmount = isResearch || isTrading || correcting;
   const needsBalance = isResearch || isTrading;
 
   // A record can be filed into one of the client's existing cases, which is then
@@ -656,10 +656,14 @@ export function CryptoRecordForm({
                 placeholder="0.00"
               />
             </Field>
+            {isTrading && (
+              <Field label={`${t("cr.targetBalance")} (${amountCurrency})`} hint={usdSide(form.targetAmount) || undefined}>
+                <Input type="text" inputMode="decimal" autoComplete="off" placeholder="0.00"
+                  value={displayAmount("targetAmount")} onChange={(event) => editAmount("targetAmount", event.target.value)} />
+              </Field>
+            )}
             <Field
-              label={`${t(
-                showsConfirmedAmount ? "cr.confirmedAmount" : isTrading ? "cr.targetBalance" : "cr.targetAmountBase",
-              )} (${amountCurrency})`}
+              label={`${t(showsConfirmedAmount ? "cr.confirmedAmount" : "cr.targetAmountBase")} (${amountCurrency})`}
               hint={usdSide(showsConfirmedAmount ? form.confirmedAmount : form.targetAmount) || undefined}
             >
               <Input

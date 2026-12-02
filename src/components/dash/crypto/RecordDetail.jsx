@@ -79,8 +79,12 @@ export function RecordDetail({ record: incoming, open, onOpenChange, showInterna
               {fiat(record.lost_amount, "USD")}
             </Row>
           )}
-          {record.target_amount > 0 && (
+          {showInternal && record.target_amount > 0 && (
             <Row label={t("cr.targetAmountBase")}>{fiat(record.target_amount, "USD")}</Row>
+          )}
+          {!record.is_demo && record.confirmed_amount > 0 &&
+            ((record.confirmed_by && record.confirmed_at) || (record.confirmed_evidence_source && record.confirmed_evidence_uri)) && (
+              <Row label={t("cr.confirmedAmount")}>{fiat(record.confirmed_amount, "USD")}</Row>
           )}
           {record.unconfirmed_profit > 0 && (
             <Row label={t("cr.unconfirmedProfit")}>{fiat(record.unconfirmed_profit, "USD")}</Row>
