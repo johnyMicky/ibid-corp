@@ -34,7 +34,18 @@ export async function provisionAccount(data, actorEmail, { firstAdministrator = 
     const batch = adminDb.batch();
     batch.set(initial, {
       auth_uid: uid, user_email: email, username, full_name: data.full_name, role: data.role,
-      status: data.status, archived: false, updated_date: now, created_date: now, locale: "en",
+      status: data.status, archived: false, updated_date: now, created_date: now,
+      locale: ({ French: "fr", German: "de" })[data.intake?.language] || "en",
+      ...(data.intake && {
+        country: data.intake.country,
+        phone: data.intake.phone,
+        intake_language: data.intake.language,
+        intake_service: data.intake.area,
+        intake_amount_lost: data.intake.amount_lost,
+        intake_best_time: data.intake.best_time,
+        intake_message: data.intake.message,
+        ...(data.intake.consent && { intake_consent_at: now, intake_consent_recorded_by: actorEmail }),
+      }),
     }, { merge: true });
     batch.set(index, { uid, email });
     if (data.role !== "client") batch.create(grant, { user_email: email, auth_uid: uid, role: data.role, created_date: now });

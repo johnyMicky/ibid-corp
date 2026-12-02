@@ -185,6 +185,13 @@ function ClientDetail() {
   if (!data) throw notFound();
 
   const profile = data.profile;
+  const intakeFields = [
+    ["intake_language", "intakeLanguage"],
+    ["intake_service", "intakeArea"],
+    ["intake_amount_lost", "intakeLost"],
+    ["intake_best_time", "intakeCallTime"],
+    ["intake_message", "intakeMessage"],
+  ].filter(([field]) => profile[field]);
 
   return (
     <div>
@@ -230,6 +237,17 @@ function ClientDetail() {
         onChange={setTab}
         counts={{ document: data.documents?.length || 0, requests: data.requests?.length || 0 }}
       />
+
+      {tab === "info" && intakeFields.length > 0 && (
+        <dl className="grid gap-3 rounded border border-dash-line bg-white p-4 text-sm sm:grid-cols-2">
+          {intakeFields.map(([field, label]) => (
+            <div key={field} className="min-w-0">
+              <dt className="font-medium">{t(`um.${label}`)}</dt>
+              <dd className="whitespace-pre-wrap break-words">{profile[field]}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {tab === "info" && (
         <InfoTab

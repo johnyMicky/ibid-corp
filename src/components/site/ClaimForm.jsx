@@ -5,26 +5,7 @@ import { CountrySelect } from "@/components/forms/CountrySelect";
 import { PhoneInput } from "@/components/forms/PhoneInput";
 import { toE164 } from "@/lib/phone";
 
-const LANGUAGE_OPTIONS = [
-  "English",
-  "French",
-  "German",
-  "Spanish",
-  "Italian",
-  "Dutch",
-  "Arabic",
-  "Mandarin",
-  "Other",
-];
-
-const AREAS = ["Trace", "Investigation", "Legal service", "Solicitor service", "Not sure yet"];
-
-const CALL_TIMES = [
-  "Morning (09:00–12:00)",
-  "Afternoon (12:00–17:00)",
-  "Evening (17:00–20:00)",
-  "Any time",
-];
+import { AREAS, CALL_TIMES, LANGUAGE_OPTIONS } from "@/lib/claim-options";
 
 const EMPTY_FORM = {
   full_name: "",

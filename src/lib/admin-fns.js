@@ -1,5 +1,6 @@
 import { adminAuth } from "./firebase-admin.server.js";
 import { verifyUpload } from "./files.server";
+import { sendClientVerification } from "./client-verification.server";
 import { provisionAccount } from "./provision-account.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -621,6 +622,17 @@ export const inviteUser = createServerFn({ method: "POST" })
     email: z.string().email(), full_name: z.string().trim().min(1).max(120),
     username: z.string().regex(/^[a-z0-9._-]{3,40}$/i), password: z.string().min(12).max(128),
     role: z.enum(["client", "agent", "admin", "super_admin"]),
+    sendVerification: z.boolean().optional(),
+    intake: z.object({
+      country: z.string().regex(/^(?:[A-Z]{2})?$/),
+      phone: z.string().regex(/^(?:\+[1-9]\d{3,14})?$/),
+      language: z.string().trim().max(100),
+      area: z.string().trim().max(100),
+      amount_lost: z.string().trim().max(100),
+      best_time: z.string().trim().max(100),
+      message: z.string().trim().min(1).max(6000),
+      consent: z.boolean(),
+    }).optional(),
   }))
   .handler(async ({ data, context }) => {
     const { actor } = await actorFor(context);
@@ -628,7 +640,13 @@ export const inviteUser = createServerFn({ method: "POST" })
     if (ADMIN_ROLES.includes(data.role) && !actor.isSuper) {
       throw Object.assign(new Error("Only a super administrator can grant administrator roles"), { status: 403 });
     }
-    return provisionAccount({ ...data, status: "active" }, actor.email);
+    const client = data.role === "client";
+    const account = await provisionAccount({ ...data, intake: client ? data.intake : undefined, status: "active" }, actor.email);
+    if (!client || !data.sendVerification) return account;
+
+    const verificationSent = await sendClientVerification(account.email, data.password, data.intake?.language)
+      .catch(() => false);
+    return { ...account, verificationSent };
   });
 
 export const listStaff = createServerFn({ method: "GET" })
