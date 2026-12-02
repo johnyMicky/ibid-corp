@@ -33,7 +33,9 @@ test("confirmed totals require amount-specific evidence and exclude demonstratio
     { id: "three", ...confirmation, is_demo: true },
     { id: "four", ...confirmation, confirmed_evidence_uri: "" },
     { id: "five", target_amount: 300 },
-  ]).confirmed, 100);
+    { id: "six", confirmed_amount: 25, confirmed_by: "staff@example.test", confirmed_at: "2026-12-02T00:00:00Z" },
+    { id: "seven", confirmed_amount: 25, confirmed_by: "staff@example.test" },
+  ]).confirmed, 125);
 });
 
 test("market data falls back to Coinbase, with ECB conversion and a priced USDT", async (context) => {

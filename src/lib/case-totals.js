@@ -15,7 +15,9 @@ const hasEvidence = (record) => ["verified", "confirmed_recovery"].includes(reco
 
 function confirmedAmount(record) {
   if (record.is_demo) return 0;
-  if (record.confirmed_amount > 0 && record.confirmed_evidence_source && record.confirmed_evidence_uri) {
+  const attested = record.confirmed_by && record.confirmed_at;
+  const documented = record.confirmed_evidence_source && record.confirmed_evidence_uri;
+  if (record.confirmed_amount > 0 && (attested || documented)) {
     return Number(record.confirmed_amount);
   }
   return hasEvidence(record) && record.trading_history_verified === true && !record.trading_history_simulated

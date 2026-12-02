@@ -37,6 +37,7 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
           {
             lost: record.lost_amount ? String(record.lost_amount) : "",
             confirmed: record.confirmed_amount ? String(record.confirmed_amount) : "",
+            departmentConfirmed: false,
             unconfirmed: record.unconfirmed_profit ? String(record.unconfirmed_profit) : "",
           },
         ]),
@@ -45,7 +46,7 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
   }, [open, matter?.id]);
 
   const setField = (id, field, value) =>
-    setValues((current) => ({ ...current, [id]: { ...current[id], [field]: value } }));
+    setValues((current) => ({ ...current, [id]: { ...current[id], [field]: value, ...(field === "confirmed" && { departmentConfirmed: false }) } }));
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -58,10 +59,16 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
           (Number(current.unconfirmed) || 0) !== (Number(record.unconfirmed_profit) || 0)
         );
       });
+      if (changed.some((record) => {
+        const current = values[record.id];
+        const confirmed = Number(current.confirmed) || 0;
+        return confirmed > 0 && confirmed !== (record.confirmed_amount ?? 0) && !current.departmentConfirmed;
+      })) throw new Error(t("cr.departmentConfirmed"));
       if (!evidenceFile && changed.some((record) => {
-        const confirmed = Number(values[record.id]?.confirmed) || 0;
-        return (!record.is_demo && !record.evidence_uri) ||
-          (confirmed > 0 && confirmed !== (record.confirmed_amount ?? 0));
+        const current = values[record.id];
+        return !record.is_demo && !record.evidence_uri &&
+          ((Number(current.lost) || 0) !== (Number(record.lost_amount) || 0) ||
+           (Number(current.unconfirmed) || 0) !== (Number(record.unconfirmed_profit) || 0));
       })) {
         throw new Error(t("val.evidenceRequired"));
       }
@@ -74,6 +81,7 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
             id: record.id,
             lostAmount: Number(current.lost) || 0,
             confirmedAmount: Number(current.confirmed) || 0,
+            departmentConfirmed: current.departmentConfirmed ? true : undefined,
             unconfirmedProfit: Number(current.unconfirmed) || 0,
             reason: reason.trim(),
             evidenceUri: evidence?.file_uri,
@@ -144,6 +152,13 @@ export function CaseAmountsDialog({ open, onOpenChange, matter, onSaved }) {
                       placeholder="0.00"
                     />
                   </Field>
+                  {Number(current.confirmed) > 0 && Number(current.confirmed) !== (record.confirmed_amount ?? 0) && (
+                    <label className="flex items-center gap-2 text-xs">
+                      <input type="checkbox" checked={Boolean(current.departmentConfirmed)}
+                        onChange={(event) => setField(record.id, "departmentConfirmed", event.target.checked)} />
+                      {t("cr.departmentConfirmed")}
+                    </label>
+                  )}
                   <Field label={t("cr.unconfirmedProfit")}>
                     <Input
                       type="text"

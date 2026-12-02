@@ -43,6 +43,7 @@ const EMPTY = {
   lostAmount: "",
   targetAmount: "",
   confirmedAmount: "",
+  departmentConfirmed: false,
   unconfirmedProfit: "",
   transactionEndDate: "",
   description: "",
@@ -336,6 +337,7 @@ export function CryptoRecordForm({
     lostAmount: Number(form.lostAmount) || 0,
     targetAmount: isMovement ? 0 : Number(form.targetAmount) || 0,
     confirmedAmount: isResearch ? Number(form.confirmedAmount) || 0 : 0,
+    departmentConfirmed: isResearch && form.departmentConfirmed ? true : undefined,
     unconfirmedProfit: isMovement ? 0 : Number(form.unconfirmedProfit) || 0,
     // A withdrawal/deposit record carries the history of its own amount.
     tradingHistory: isMovement ? movementHistory : [],
@@ -373,7 +375,11 @@ export function CryptoRecordForm({
       setError(t("cr.invalidQuantity"));
       return false;
     }
-    if ((["verified", "confirmed_recovery"].includes(form.verificationStatus) || (isResearch && Number(form.confirmedAmount) > 0)) && (!form.evidenceSource.trim() || !evidenceFile)) {
+    if (isResearch && Number(form.confirmedAmount) > 0 && !form.departmentConfirmed) {
+      setError(t("cr.departmentConfirmed"));
+      return false;
+    }
+    if (["verified", "confirmed_recovery"].includes(form.verificationStatus) && (!form.evidenceSource.trim() || !evidenceFile)) {
       setError(t("val.evidenceRequired"));
       return false;
     }
@@ -640,11 +646,18 @@ export function CryptoRecordForm({
                 autoComplete="off"
                 value={toDisplay(isResearch ? form.confirmedAmount : form.targetAmount)}
                 onChange={(event) =>
-                  setForm({ ...form, [isResearch ? "confirmedAmount" : "targetAmount"]: toUsd(sanitizeAmount(event.target.value)) })
+                  setForm({ ...form, [isResearch ? "confirmedAmount" : "targetAmount"]: toUsd(sanitizeAmount(event.target.value)), departmentConfirmed: false })
                 }
                 placeholder="0.00"
               />
             </Field>
+            {isResearch && Number(form.confirmedAmount) > 0 && (
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={form.departmentConfirmed}
+                  onChange={(event) => setForm({ ...form, departmentConfirmed: event.target.checked })} />
+                {t("cr.departmentConfirmed")}
+              </label>
+            )}
             {/* A standalone figure the desk types in: it never follows from the record. */}
             <Field
               label={`${t("cr.unconfirmedProfit")} (${amountCurrency})`}

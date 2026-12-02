@@ -140,6 +140,7 @@ const recordInput = z.object({
   lostAmount: z.number().min(0).max(1_000_000_000).optional(),
   targetAmount: z.number().min(0).max(1_000_000_000).optional(),
   confirmedAmount: z.number().min(0).max(1_000_000_000).optional(),
+  departmentConfirmed: z.literal(true).optional(),
   // A figure the desk types in by hand; it never follows from the record.
   unconfirmedProfit: z.number().min(0).max(1_000_000_000).optional(),
   description: z.string().max(1000).optional(),
@@ -207,7 +208,10 @@ export const saveCryptoRecord = createServerFn({ method: "POST" })
     assertStaff(actor);
 
     const verified = ["verified", "confirmed_recovery"].includes(data.verificationStatus);
-    if ((verified || data.confirmedAmount > 0) && (!data.evidenceSource?.trim() || !data.evidenceUri)) {
+    if (data.confirmedAmount > 0 && (!actor.isAdmin || !data.departmentConfirmed)) {
+      throw Object.assign(new Error("An administrator must attest to department confirmation"), { status: actor.isAdmin ? 400 : 403 });
+    }
+    if (verified && (!data.evidenceSource?.trim() || !data.evidenceUri)) {
       throw Object.assign(new Error("Attach a supporting document before marking a record verified"), { status: 400 });
     }
     if (data.evidenceUri) await verifyUpload(context.user.id, data.evidenceUri);
@@ -303,8 +307,8 @@ export const saveCryptoRecord = createServerFn({ method: "POST" })
       target_amount: data.targetAmount || 0,
       ...(data.confirmedAmount > 0 && {
         confirmed_amount: round(data.confirmedAmount, 2),
-        confirmed_evidence_source: data.evidenceSource.trim(),
-        confirmed_evidence_uri: data.evidenceUri,
+        confirmed_by: actor.email,
+        confirmed_at: new Date().toISOString(),
       }),
       unconfirmed_profit: data.unconfirmedProfit || 0,
       trading_history: data.tradingHistory || [],
@@ -420,6 +424,7 @@ export const updateRecordAmounts = createServerFn({ method: "POST" })
       lostAmount: z.number().min(0).max(1_000_000_000).optional(),
       targetAmount: z.number().min(0).max(1_000_000_000).optional(),
       confirmedAmount: z.number().min(0).max(1_000_000_000).optional(),
+      departmentConfirmed: z.literal(true).optional(),
       unconfirmedProfit: z.number().min(0).max(1_000_000_000).optional(),
       // Every correction to a recorded figure carries its reason and, when one
       // exists, the evidence behind it. Both are written to the audit trail with
@@ -438,20 +443,23 @@ export const updateRecordAmounts = createServerFn({ method: "POST" })
     if (!matter || !canManageCase(actor, matter)) throw Object.assign(new Error("Forbidden"), { status: 403 });
 
     const patch = {};
-    if (data.lostAmount !== undefined) patch.lost_amount = round(data.lostAmount, 2);
-    if (data.targetAmount !== undefined) patch.target_amount = round(data.targetAmount, 2);
-    if (data.confirmedAmount !== undefined && data.confirmedAmount !== (record.confirmed_amount ?? 0)) {
-      if (data.confirmedAmount > 0 && !data.evidenceUri) {
-        throw Object.assign(new Error("Attach evidence that confirms this amount"), { status: 400 });
+    if (data.lostAmount !== undefined && round(data.lostAmount, 2) !== (record.lost_amount ?? 0)) patch.lost_amount = round(data.lostAmount, 2);
+    if (data.targetAmount !== undefined && round(data.targetAmount, 2) !== (record.target_amount ?? 0)) patch.target_amount = round(data.targetAmount, 2);
+    if (data.confirmedAmount !== undefined && round(data.confirmedAmount, 2) !== (record.confirmed_amount ?? 0)) {
+      if (!actor.isAdmin || (data.confirmedAmount > 0 && !data.departmentConfirmed)) {
+        throw Object.assign(new Error("An administrator must attest to department confirmation"), { status: actor.isAdmin ? 400 : 403 });
       }
       patch.confirmed_amount = round(data.confirmedAmount, 2);
-      patch.confirmed_evidence_source = data.confirmedAmount > 0 ? data.reason : "";
-      patch.confirmed_evidence_uri = data.confirmedAmount > 0 ? data.evidenceUri : "";
+      patch.confirmed_by = data.confirmedAmount > 0 ? actor.email : "";
+      patch.confirmed_at = data.confirmedAmount > 0 ? new Date().toISOString() : "";
+      patch.confirmed_evidence_source = "";
+      patch.confirmed_evidence_uri = "";
     }
-    if (data.unconfirmedProfit !== undefined) patch.unconfirmed_profit = round(data.unconfirmedProfit, 2);
+    if (data.unconfirmedProfit !== undefined && round(data.unconfirmedProfit, 2) !== (record.unconfirmed_profit ?? 0)) patch.unconfirmed_profit = round(data.unconfirmedProfit, 2);
     if (!Object.keys(patch).length) return record;
     if (data.evidenceUri) await verifyUpload(context.user.id, data.evidenceUri);
-    if (!record.is_demo && !data.evidenceUri && !record.evidence_uri) {
+    if (["lost_amount", "target_amount", "unconfirmed_profit"].some((field) => field in patch) &&
+        !record.is_demo && !data.evidenceUri && !record.evidence_uri) {
       throw Object.assign(new Error("Attach supporting evidence before changing the figures"), { status: 400 });
     }
     if (data.evidenceUri) patch.evidence_uri = data.evidenceUri;
