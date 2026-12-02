@@ -62,13 +62,14 @@ async function userRows(criteria = {}, sort, limit) {
 function entity(name) {
   if (name === "User") return { filter: userRows, list: (sort, limit) => userRows({}, sort, limit) };
   const records = adminDb.collection(collectionName(name));
+  const visible = (row) => name !== "CryptoRecord" || !row.removed_at;
   const filter = async (criteria = {}, sort, limit) => {
     if (sort && typeof sort === "object") {
       return { items: await filter(criteria, sort.sort, sort.limit) };
     }
     if (typeof criteria.id === "string") {
       const doc = await records.doc(criteria.id).get();
-      return doc.exists && matches(rowFrom(doc), criteria) ? [rowFrom(doc)] : [];
+      return doc.exists && visible(rowFrom(doc)) && matches(rowFrom(doc), criteria) ? [rowFrom(doc)] : [];
     }
     let query = records;
     for (const [field, value] of Object.entries(criteria)) {
@@ -77,7 +78,7 @@ function entity(name) {
       }
     }
     const snapshots = await query.get();
-    return ordered(snapshots.docs.map(rowFrom).filter((row) => matches(row, criteria)), sort, limit);
+    return ordered(snapshots.docs.map(rowFrom).filter((row) => visible(row) && matches(row, criteria)), sort, limit);
   };
 
   const newRecord = (data) => {
@@ -102,7 +103,7 @@ function entity(name) {
     list: (sort, limit) => filter({}, sort, limit),
     async get(id) {
       const doc = await records.doc(id).get();
-      return doc.exists ? rowFrom(doc) : null;
+      return doc.exists && visible(rowFrom(doc)) ? rowFrom(doc) : null;
     },
     async create(fields) {
       const record = newRecord(fields);

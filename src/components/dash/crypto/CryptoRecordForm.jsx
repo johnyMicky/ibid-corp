@@ -115,6 +115,7 @@ export function CryptoRecordForm({
   // A withdrawal/deposit record documents one movement of one amount, so it asks
   // for that amount and its period only, and carries the history of the amount.
   const isMovement = form.recordType === "deposit_withdrawal";
+  const showsConfirmedAmount = isResearch || correcting;
   const needsBalance = isResearch || isTrading;
 
   // A record can be filed into one of the client's existing cases, which is then
@@ -133,6 +134,7 @@ export function CryptoRecordForm({
   useEffect(() => {
     if (!open) return;
     setError("");
+    setAmountDraft({});
     setPreview(null);
     setPreviewOpen(false);
     setForm({
@@ -147,6 +149,13 @@ export function CryptoRecordForm({
       banks: initial?.bank ? String(initial.bank).split(",").map((item) => item.trim()).filter(Boolean) : [],
       exchanges: initial?.exchange ? String(initial.exchange).split(",").map((item) => item.trim()).filter(Boolean) : [],
       lostAmount: initial?.lost_amount ? String(initial.lost_amount) : "",
+      confirmedAmount: initial?.confirmed_amount ? String(initial.confirmed_amount) : "",
+      transactionDate: initial?.transaction_date || "",
+      description: initial?.description || "",
+      internalComment: initial?.internal_comment || "",
+      evidenceSource: initial?.evidence_source || "",
+      txHash: initial?.tx_hash || "",
+      notes: initial?.notes || "",
       targetAmount: initial?.target_amount ? String(initial.target_amount) : "",
       unconfirmedProfit: initial?.unconfirmed_profit ? String(initial.unconfirmed_profit) : "",
       transactionEndDate: initial?.transaction_end_date || "",
@@ -211,6 +220,18 @@ export function CryptoRecordForm({
     if (!hasLocalRate) return input;
     const value = Number(input) || 0;
     return value ? String(round2(value / localRate)) : "";
+  };
+  const [amountDraft, setAmountDraft] = useState({});
+  const displayAmount = (field) => amountDraft[field]?.currency === amountCurrency
+    ? amountDraft[field].value : toDisplay(form[field]);
+  const editAmount = (field, entered) => {
+    const value = sanitizeAmount(entered);
+    setAmountDraft((current) => ({ ...current, [field]: { currency: amountCurrency, value } }));
+    setForm((current) => ({
+      ...current,
+      [field]: toUsd(value),
+      ...(field === "confirmedAmount" && { departmentConfirmed: false }),
+    }));
   };
   const usdSide = (usd) => {
     const value = Number(usd) || 0;
@@ -295,6 +316,7 @@ export function CryptoRecordForm({
       queryClient.invalidateQueries({ queryKey: ["crypto-addresses"] });
       queryClient.invalidateQueries({ queryKey: ["client"] });
       queryClient.invalidateQueries({ queryKey: ["portfolio"] });
+      queryClient.invalidateQueries({ queryKey: ["case-ledger"] });
       queryClient.invalidateQueries({ queryKey: ["workspace"] });
       queryClient.invalidateQueries({ queryKey: ["client-preview"] });
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
@@ -336,8 +358,8 @@ export function CryptoRecordForm({
     exchange: form.exchanges.join(", "),
     lostAmount: Number(form.lostAmount) || 0,
     targetAmount: isMovement ? 0 : Number(form.targetAmount) || 0,
-    confirmedAmount: isResearch ? Number(form.confirmedAmount) || 0 : 0,
-    departmentConfirmed: isResearch && form.departmentConfirmed ? true : undefined,
+    confirmedAmount: showsConfirmedAmount ? Number(form.confirmedAmount) || 0 : 0,
+    departmentConfirmed: showsConfirmedAmount && form.departmentConfirmed ? true : undefined,
     unconfirmedProfit: isMovement ? 0 : Number(form.unconfirmedProfit) || 0,
     // A withdrawal/deposit record carries the history of its own amount.
     tradingHistory: isMovement ? movementHistory : [],
@@ -375,7 +397,7 @@ export function CryptoRecordForm({
       setError(t("cr.invalidQuantity"));
       return false;
     }
-    if (isResearch && Number(form.confirmedAmount) > 0 && !form.departmentConfirmed) {
+    if (showsConfirmedAmount && Number(form.confirmedAmount) > 0 && !form.departmentConfirmed) {
       setError(t("cr.departmentConfirmed"));
       return false;
     }
@@ -609,9 +631,9 @@ export function CryptoRecordForm({
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                value={toDisplay(form.lostAmount)}
+                value={displayAmount("lostAmount")}
                 onChange={(event) =>
-                  setForm({ ...form, lostAmount: toUsd(sanitizeAmount(event.target.value)) })
+                  editAmount("lostAmount", event.target.value)
                 }
                 placeholder="0.00"
               />
@@ -627,31 +649,31 @@ export function CryptoRecordForm({
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                value={toDisplay(form.lostAmount)}
+                value={displayAmount("lostAmount")}
                 onChange={(event) =>
-                  setForm({ ...form, lostAmount: toUsd(sanitizeAmount(event.target.value)) })
+                  editAmount("lostAmount", event.target.value)
                 }
                 placeholder="0.00"
               />
             </Field>
             <Field
               label={`${t(
-                isResearch ? "cr.confirmedAmount" : isTrading ? "cr.targetBalance" : "cr.targetAmountBase",
+                showsConfirmedAmount ? "cr.confirmedAmount" : isTrading ? "cr.targetBalance" : "cr.targetAmountBase",
               )} (${amountCurrency})`}
-              hint={usdSide(isResearch ? form.confirmedAmount : form.targetAmount) || undefined}
+              hint={usdSide(showsConfirmedAmount ? form.confirmedAmount : form.targetAmount) || undefined}
             >
               <Input
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                value={toDisplay(isResearch ? form.confirmedAmount : form.targetAmount)}
+                value={displayAmount(showsConfirmedAmount ? "confirmedAmount" : "targetAmount")}
                 onChange={(event) =>
-                  setForm({ ...form, [isResearch ? "confirmedAmount" : "targetAmount"]: toUsd(sanitizeAmount(event.target.value)), departmentConfirmed: false })
+                  editAmount(showsConfirmedAmount ? "confirmedAmount" : "targetAmount", event.target.value)
                 }
                 placeholder="0.00"
               />
             </Field>
-            {isResearch && Number(form.confirmedAmount) > 0 && (
+            {showsConfirmedAmount && Number(form.confirmedAmount) > 0 && (
               <label className="flex items-center gap-2 text-xs">
                 <input type="checkbox" checked={form.departmentConfirmed}
                   onChange={(event) => setForm({ ...form, departmentConfirmed: event.target.checked })} />
@@ -667,9 +689,9 @@ export function CryptoRecordForm({
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                value={toDisplay(form.unconfirmedProfit)}
+                value={displayAmount("unconfirmedProfit")}
                 onChange={(event) =>
-                  setForm({ ...form, unconfirmedProfit: toUsd(sanitizeAmount(event.target.value)) })
+                  editAmount("unconfirmedProfit", event.target.value)
                 }
                 placeholder="0.00"
               />

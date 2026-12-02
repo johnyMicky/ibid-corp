@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Pencil, Plus } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { fiat } from "@/lib/crypto-assets";
 import { actionCounts, caseTotals, companiesOf, periodOf } from "@/lib/case-totals";
@@ -50,12 +50,13 @@ const ActionChip = ({ label, value }) => (
  * it, the editable figures and every record, so the agent works from one place.
  * Every case starts closed, and a record opens for editing when it is pressed.
  */
-export function ClientCasesList({ cases = [], records = [], onAddRecord, onAddCase, onEditAmounts, onEditRecord }) {
+export function ClientCasesList({ cases = [], records = [], onAddRecord, onAddCase, onEditAmounts, onEditRecord, onDeleteRecord }) {
   const { t } = useI18n();
   // Every case starts closed; "none" is an explicitly closed list.
   const [openCase, setOpenCase] = useState("none");
   const active = openCase;
   const clientTotals = caseTotals(records);
+  const superseded = new Set(records.map((record) => record.supersedes).filter(Boolean));
 
   const toggle = (id) => setOpenCase(active === id ? "none" : id);
   const addRecord = (item) => {
@@ -98,7 +99,7 @@ export function ClientCasesList({ cases = [], records = [], onAddRecord, onAddCa
       ) : (
         <ul className="divide-y divide-dash-line border-t border-dash-line">
           {cases.map((item) => {
-            const own = records.filter((record) => record.case_id === item.id);
+            const own = records.filter((record) => record.case_id === item.id && !superseded.has(record.id));
             const totals = caseTotals(own);
             const counts = actionCounts(own);
             const companies = companiesOf(own);
@@ -189,12 +190,12 @@ export function ClientCasesList({ cases = [], records = [], onAddRecord, onAddCa
                     {own.length ? (
                       <ul className="divide-y divide-dash-line border-t border-dash-line">
                         {own.map((record) => (
-                          <li key={record.id}>
+                          <li key={record.id} className="flex items-center">
                             <button
                               type="button"
                               onClick={() => onEditRecord?.(record)}
                               title={t("cr.editRecord")}
-                              className="group flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-dash-bg/60"
+                              className="group flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left transition hover:bg-dash-bg/60"
                             >
                               <AssetIcon asset={record.asset} size={20} />
                               <span className="min-w-0 flex-1">
@@ -212,6 +213,12 @@ export function ClientCasesList({ cases = [], records = [], onAddRecord, onAddCa
                               <VerificationBadge value={record.verification_status} />
                               <Pencil className="h-3 w-3 shrink-0 text-dash-red/60 transition group-hover:text-dash-red" />
                             </button>
+                            {onDeleteRecord && (
+                              <button type="button" className={`${btn.ghost} mr-2`}
+                                onClick={() => onDeleteRecord(record)} aria-label={t("dash.delete")} title={t("dash.delete")}>
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </li>
                         ))}
                       </ul>

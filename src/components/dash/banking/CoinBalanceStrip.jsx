@@ -60,7 +60,7 @@ export function CoinBalanceStrip({ groups = [], totals, currency = "USD", update
             <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-dash-line pt-2">
               <div>
                 <dt className="text-[8.5px] font-semibold uppercase tracking-[0.1em] text-navy/40">
-                  {t("ac.sourceOfFunds")}
+                  {t("ac.totalSourceOfFunds")}
                 </dt>
                 <dd className="mt-0.5 text-[11px] font-medium tabular-nums text-navy">
                   {tokenAmount(coin.lost, decimals)} {code}

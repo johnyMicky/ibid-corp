@@ -1,3 +1,4 @@
+import { adminDb } from "./firebase-admin.server";
 import { verifyUpload } from "./files.server";
 import { FIAT_CODES, fiatRate, getFiatRates } from "./fx.server";
 import { limitRequest } from "./rate-limit.server";
@@ -673,7 +674,23 @@ export const deleteCryptoRecord = createServerFn({ method: "POST" })
     assertAdmin(actor);
     const record = await db.entities.CryptoRecord.get(data.id).catch(() => null);
     if (!record) return { ok: true };
-    await db.entities.CryptoRecord.delete(data.id);
+    const records = adminDb.collection("cryptoRecords");
+    const removedAt = new Date().toISOString();
+    await adminDb.runTransaction(async (transaction) => {
+      const chain = [];
+      const visited = new Set();
+      let id = record.id;
+      while (id && !visited.has(id)) {
+        visited.add(id);
+        const entry = await transaction.get(records.doc(id));
+        if (!entry.exists || entry.data().case_id !== record.case_id || entry.data().client_email !== record.client_email) break;
+        if (!entry.data().removed_at) chain.push(entry.ref);
+        id = entry.data().supersedes;
+      }
+      for (const entry of chain) {
+        transaction.update(entry, { removed_at: removedAt, removed_by: actor.email });
+      }
+    });
     await writeAudit(db, actor, {
       action: "crypto.deleted",
       entity_type: "CryptoRecord",

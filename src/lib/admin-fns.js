@@ -386,6 +386,7 @@ export const getClient = createServerFn({ method: "GET" })
     ]);
     return {
       profile,
+      viewerIsAdmin: actor.isAdmin,
       cases: sortNewest(cases),
       activity: sortNewest(logs).slice(0, 30),
       documents: sortNewest(documents),

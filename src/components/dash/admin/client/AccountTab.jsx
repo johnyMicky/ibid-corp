@@ -7,6 +7,7 @@ export function AccountTab({
   clientEmail,
   clientCountry,
   isDemo,
+  canDeleteRecord,
   cases,
   crypto,
   balances,
@@ -24,6 +25,7 @@ export function AccountTab({
         clientCountry={clientCountry}
         cases={cases}
         records={crypto}
+        canDeleteRecord={canDeleteRecord}
         balances={balances}
         rates={rates}
         onRefreshRates={onRefreshRates}

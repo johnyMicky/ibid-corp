@@ -285,6 +285,7 @@ function ClientDetail() {
           clientEmail={profile.user_email}
           clientCountry={profile.country}
           isDemo={!!profile.is_demo}
+          canDeleteRecord={data.viewerIsAdmin}
           cases={data.cases}
           crypto={data.crypto || []}
           balances={data.balances}
