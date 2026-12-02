@@ -28,7 +28,7 @@ export function ClientCaseLedger({ ledger }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <Total
           label={t("cr.clientLost")}
           value={fiat(totals.lost, "USD")}
@@ -36,12 +36,17 @@ export function ClientCaseLedger({ ledger }) {
           hint={`${totals.count} ${t("cr.records")}`}
         />
         <Total
-          label={t("cr.confirmedProfit")}
+          label={t("ac.totalTargetAmount")}
+          value={fiat(totals.target, "USD")}
+          tone="border-dash-line bg-white"
+        />
+        <Total
+          label={t("ac.totalConfirmedBalance")}
           value={fiat(totals.confirmed, "USD")}
           tone="border-emerald-200 bg-emerald-50/60"
         />
         <Total
-          label={t("cr.unconfirmedProfit")}
+          label={t("ac.totalUnconfirmed")}
           value={fiat(totals.unconfirmed, "USD")}
           tone="border-amber-200 bg-amber-50/60"
         />

@@ -3,7 +3,7 @@ import { statementTotals } from "./trading-totals.js";
 /**
  * The money a case carries: what the client reports as lost, the profit its
  * approved statements realise, and the figure the desk typed in by hand as
- * unconfirmed. All three are sums of the case's own records.
+ * unconfirmed. The target is tracked separately. All figures are sums of the case's own records.
  */
 function activeRecords(records) {
   const replaced = new Set(records.map(({ supersedes }) => supersedes).filter(Boolean));
@@ -13,17 +13,18 @@ function activeRecords(records) {
 const hasEvidence = (record) => ["verified", "confirmed_recovery"].includes(record.verification_status)
   && Boolean(String(record.evidence_source || "").trim()) && Boolean(record.evidence_uri);
 
-const recordedProfit = (record) => hasEvidence(record) && record.trading_history_verified === true && !record.trading_history_simulated ? statementTotals(record.trading_history || []).profit : 0;
+const recordedProfit = (record) => !record.is_demo && hasEvidence(record) && record.trading_history_verified === true && !record.trading_history_simulated ? statementTotals(record.trading_history || []).profit : 0;
 
 export function caseTotals(records = []) {
   return activeRecords(records).reduce(
     (totals, record) => ({
       lost: totals.lost + (Number(record.lost_amount) || 0),
+      target: totals.target + (Number(record.target_amount) || 0),
       confirmed: totals.confirmed + recordedProfit(record),
       unconfirmed: totals.unconfirmed + (Number(record.unconfirmed_profit) || 0),
       count: totals.count + 1,
     }),
-    { lost: 0, confirmed: 0, unconfirmed: 0, count: 0 },
+    { lost: 0, target: 0, confirmed: 0, unconfirmed: 0, count: 0 },
   );
 }
 
@@ -37,7 +38,7 @@ function recordPrice(record) {
 }
 
 /**
- * The same three figures counted in the coin the records were filed in: each
+ * The same figures counted in the coin the records were filed in: each
  * record's dollar amount is turned into coin units at the price recorded with it,
  * so a file of BTC records reads in BTC.
  */
@@ -50,12 +51,13 @@ export function caseCoinTotals(records = [], asset = "BTC", fallbackPrice = 0) {
         if (!(price > 0)) return totals;
         return {
           lost: totals.lost + (Number(record.lost_amount) || 0) / price,
+          target: totals.target + (Number(record.target_amount) || 0) / price,
           confirmed: totals.confirmed + recordedProfit(record) / price,
           unconfirmed: totals.unconfirmed + (Number(record.unconfirmed_profit) || 0) / price,
           count: totals.count + 1,
         };
       },
-      { lost: 0, confirmed: 0, unconfirmed: 0, count: 0 },
+      { lost: 0, target: 0, confirmed: 0, unconfirmed: 0, count: 0 },
     );
 }
 
