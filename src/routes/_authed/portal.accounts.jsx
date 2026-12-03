@@ -61,6 +61,7 @@ function AccountsPage() {
           currency={portfolio.data?.currency || "USD"}
           records={portfolio.data.records}
           balances={portfolio.data.balances}
+          mainAccountStatus={portfolio.data.mainAccountStatus}
           clientEmail={portfolio.data.email}
           requests={requests.data?.items || []}
           requestsLoading={requests.isLoading}

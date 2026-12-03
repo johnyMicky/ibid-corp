@@ -424,6 +424,7 @@ export const updateClient = createServerFn({ method: "POST" })
       auth_provider: z.enum(["unknown", "email", "google", "microsoft", "apple", "sso"]).optional(),
       status: z.enum(["active", "suspended"]).optional(),
       case_status: z.enum(["under_research", "under_investigation", "suspended", "frozen", "solved"]).optional(),
+      main_account_status: z.enum(["active", "frozen", "blocked", "suspended"]).optional(),
       role: z.enum(["client", "agent", "admin", "super_admin"]).optional(),
       assigned_agent_email: z.string().optional(),
     }),
@@ -437,6 +438,9 @@ export const updateClient = createServerFn({ method: "POST" })
     }
     const before = await db.entities.ClientProfile.get(id).catch(() => null);
     if (!before || ADMIN_ROLES.includes(before.role) || before.user_email === actor.email) {
+      throw Object.assign(new Error("Client not found"), { status: 404 });
+    }
+    if (patch.main_account_status && ((before.role || "client") !== "client" || before.archived)) {
       throw Object.assign(new Error("Client not found"), { status: 404 });
     }
     if (patch.assigned_agent_email) {

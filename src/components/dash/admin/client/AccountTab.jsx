@@ -8,6 +8,8 @@ export function AccountTab({
   clientCountry,
   isDemo,
   canDeleteRecord,
+  clientId,
+  mainAccountStatus,
   cases,
   crypto,
   balances,
@@ -19,7 +21,8 @@ export function AccountTab({
 }) {
   return (
     <div className="space-y-4">
-      <ClientBalancePanel balances={balances} requests={requests} onChanged={onChanged} />
+      <ClientBalancePanel balances={balances} requests={requests} onChanged={onChanged}
+        clientId={canDeleteRecord ? clientId : undefined} mainAccountStatus={mainAccountStatus} />
       <ClientAssetsPanel
         clientEmail={clientEmail}
         clientCountry={clientCountry}

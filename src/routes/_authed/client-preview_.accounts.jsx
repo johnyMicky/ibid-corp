@@ -56,6 +56,7 @@ function PreviewAccountsPage() {
           currency={profile?.preferred_currency || "USD"}
           records={crypto}
           balances={preview.data.balances}
+          mainAccountStatus={profile?.main_account_status}
           clientEmail={profile?.user_email}
           requests={preview.data.accountRequests}
           bankRequests={preview.data.bankRequests}

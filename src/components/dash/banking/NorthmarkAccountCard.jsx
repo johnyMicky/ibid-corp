@@ -171,7 +171,7 @@ export function NorthmarkAccountCard({
                 <span className="col-span-2 flex items-center gap-1.5 sm:col-span-1 sm:justify-end">
                   <DepositDialog
                     account={{ label: `${t("ac.mainAccount")} · ${row.code}`, asset: row.code }}
-                    accountStatus={row.status || status}
+                    accountStatus="suspended"
                     prices={prices}
                     currency={currency}
                     clientEmail={clientEmail}
@@ -182,7 +182,7 @@ export function NorthmarkAccountCard({
                       label: `${t("ac.mainAccount")} · ${row.code}`,
                       asset: row.code,
                       amount: row.quantity,
-                      status: row.status || status,
+                      status: "suspended",
                     }}
                     prices={prices}
                     currency={currency}

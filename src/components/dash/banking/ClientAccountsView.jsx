@@ -28,6 +28,7 @@ export function ClientAccountsView({
   onRefresh,
   refreshing,
   readOnly = false,
+  mainAccountStatus = "suspended",
 }) {
   const { t } = useI18n();
 
@@ -64,7 +65,7 @@ export function ClientAccountsView({
         updatedAt={updatedAt}
         onRefresh={onRefresh}
         refreshing={refreshing}
-        status="suspended"
+        status={mainAccountStatus}
         prices={prices}
         clientEmail={clientEmail}
         readOnly={readOnly}

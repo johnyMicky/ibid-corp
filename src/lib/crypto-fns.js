@@ -102,6 +102,7 @@ export const getPortfolio = createServerFn({ method: "GET" })
       currency,
       email,
       portfolio,
+      mainAccountStatus: profile?.main_account_status || "suspended",
       records: sortNewest(research).map(clientResearchRecord),
       balances: await buildClientBalances(research, currency),
       rates: { source: rates.source, fetchedAt: rates.fetchedAt, stale: !!rates.stale },

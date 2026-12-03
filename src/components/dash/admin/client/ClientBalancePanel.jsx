@@ -1,14 +1,14 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { setAccountRequestEnabled } from "@/lib/admin-fns";
+import { setAccountRequestEnabled, updateClient } from "@/lib/admin-fns";
 import { tokenAmount } from "@/lib/crypto-assets";
 import { CoinBalanceStrip } from "@/components/dash/banking/CoinBalanceStrip";
 import { cryptoDecimals } from "@/lib/crypto-catalog";
 import { useI18n } from "@/lib/i18n";
 import { AssetIcon } from "@/components/dash/crypto/AssetIcon";
 import { AccountStatusBadge } from "@/components/dash/banking/AccountStatusBadge";
-import { Card, CardHeader, btn } from "@/components/dash/primitives";
+import { Card, CardHeader, Field, Select, btn } from "@/components/dash/primitives";
 import { cn } from "@/lib/utils";
 
 // The wallets the desk opens for a client; deposits and withdrawals are movements.
@@ -24,8 +24,19 @@ const REQUEST_TONE = {
  * status of the main account, then every additional wallet the client asked for,
  * each with the switch that gives the client the option or takes it away.
  */
-export function ClientBalancePanel({ balances, requests = [], onChanged }) {
+export function ClientBalancePanel({ balances, requests = [], onChanged, clientId, mainAccountStatus = "suspended" }) {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const update = useServerFn(updateClient);
+  const statusChange = useMutation({
+    mutationFn: (status) => update({ data: { id: clientId, main_account_status: status } }),
+    onSuccess: async () => {
+      await Promise.all(["client", "client-preview", "accounts"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] })));
+      toast.success(t("ac.mainAccountStatusSaved"));
+    },
+    onError: (error) => toast.error(error?.message || t("dash.errorGeneric")),
+  });
   const toggle = useServerFn(setAccountRequestEnabled);
 
   const save = useMutation({
@@ -43,6 +54,18 @@ export function ClientBalancePanel({ balances, requests = [], onChanged }) {
     <Card>
       <CardHeader title={t("ac.balanceTitle")} subtitle={t("ac.balanceSub")} />
 
+      {clientId && (
+        <div className="px-5 py-3">
+          <Field label={t("ac.mainAccountStatus")}>
+            <Select className="max-w-xs" value={statusChange.isPending ? statusChange.variables : mainAccountStatus}
+              disabled={statusChange.isPending} onChange={(event) => statusChange.mutate(event.target.value)}>
+              {["active", "frozen", "blocked", "suspended"].map((status) => (
+                <option key={status} value={status}>{t(`ac.acc_${status}`)}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      )}
       <CoinBalanceStrip groups={balances.coinGroups} totals={balances.totals} currency={balances.currency} fx={balances.fx} />
 
       <div className="border-t border-dash-line">
