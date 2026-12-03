@@ -9,12 +9,11 @@ import ClientPreviewSelector from "@/components/dash/ClientPreviewSelector";
 
 /**
  * The client portal chrome exactly as a signed-in client sees it, with the menu
- * shown but inert: a staff member is looking, not acting.
+ * shown in read-only mode for staff.
  */
 const THEME_KEY = "ibid-corp.portal-theme";
 
-// Sections that have their own page inside the preview. Everything else stays
-// inert: it only opens in the client's own account.
+// Sections with dedicated snapshot views.
 const PREVIEW_LINKS = {
   "/portal": "/client-preview",
   "/portal/accounts": "/client-preview/accounts",
@@ -90,14 +89,13 @@ export function ClientPreviewShell({ profile, children }) {
           {CLIENT_NAV.map((item) => {
             const Icon = item.icon;
             const target = PREVIEW_LINKS[item.to];
-            const active = target ? pathname === target : item.to === "/portal" && pathname === "/client-preview";
+            const section = item.to.split("/").at(-1);
+            const active = pathname === (target || `/client-preview/${section}`);
             const className = cn(
               "relative mb-0.5 flex items-center gap-2.5 rounded-[3px] px-2.5 py-2 text-[12px]",
               active
                 ? "bg-white/10 text-white"
-                : target
-                  ? "text-white/55 transition hover:bg-white/5 hover:text-white"
-                  : "cursor-default text-white/35",
+                : "text-white/70 transition hover:bg-white/5 hover:text-white",
               collapsed && "lg:justify-center",
             );
             const inner = (
@@ -109,15 +107,16 @@ export function ClientPreviewShell({ profile, children }) {
             );
             if (target) {
               return (
-                <Link key={item.to} to={target} search={{ clientId: clientId || profile?.id }} className={className}>
+                <Link key={item.to} to={target} search={{ clientId: clientId || profile?.id }} className={className} onClick={() => setMobileOpen(false)}>
                   {inner}
                 </Link>
               );
             }
             return (
-              <div key={item.to} title={t("pv.navNote")} aria-disabled="true" className={className}>
+              <Link key={item.to} to="/client-preview/$section" params={{ section }}
+                search={{ clientId: clientId || profile?.id }} className={className} onClick={() => setMobileOpen(false)}>
                 {inner}
-              </div>
+              </Link>
             );
           })}
         </nav>

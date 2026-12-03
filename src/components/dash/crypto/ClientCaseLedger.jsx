@@ -20,7 +20,7 @@ const Total = ({ label, value, tone, hint }) => (
 );
 
 /** The client's own view: the money on the file, case by case, with its records. */
-export function ClientCaseLedger({ ledger }) {
+export function ClientCaseLedger({ ledger, readOnly = false }) {
   const { t } = useI18n();
   const [openCase, setOpenCase] = useState("");
   const cases = ledger?.cases || [];
@@ -77,13 +77,13 @@ export function ClientCaseLedger({ ledger }) {
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusBadge namespace="case" value={item.status} />
-                      <Link
+                      {!readOnly && <Link
                         to="/portal/cases/$caseId"
                         params={{ caseId: item.id }}
                         className="text-[10.5px] font-medium text-dash-red hover:underline"
                       >
                         {t("cr.openCase")}
-                      </Link>
+                      </Link>}
                     </div>
                   </div>
 
