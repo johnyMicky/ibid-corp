@@ -222,6 +222,10 @@ export const saveCryptoRecord = createServerFn({ method: "POST" })
     if (data.caseId && !matter) throw Object.assign(new Error("Case not found"), { status: 404 });
     if (matter && !canManageCase(actor, matter)) throw Object.assign(new Error("Forbidden"), { status: 403 });
 
+    if (data.tradingHistory?.length && data.recordType !== "deposit_withdrawal" && !matter?.is_demo) {
+      throw Object.assign(new Error("Generated scenarios can be saved only on demonstration cases"), { status: 400 });
+    }
+
     // A record opened straight from the client file gets a case of its own, so the
     // client keeps one CID and gains one case number per record.
     if (!matter) {

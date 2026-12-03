@@ -18,6 +18,8 @@ const en = {
     ownership: "Ownership verification",
     evidence: "Supporting evidence",
     evidenceHint: "Statement, signed confirmation or verification reference. Required before an address can be confirmed.",
+    savePending: "Save pending verification",
+    savedPending: "Address saved. Ownership verification is pending.",
     dateAdded: "Date added",
     lastUpdated: "Last updated",
     status: {
@@ -66,6 +68,8 @@ const fr = {
     ownership: "Vérification de la propriété",
     evidence: "Justificatif",
     evidenceHint: "Relevé, confirmation signée ou référence de vérification. Obligatoire avant de confirmer une adresse.",
+    savePending: "Enregistrer en attente de vérification",
+    savedPending: "Adresse enregistrée. La vérification du titulaire est en attente.",
     dateAdded: "Date d'ajout",
     lastUpdated: "Dernière mise à jour",
     status: {
@@ -114,6 +118,8 @@ const de = {
     ownership: "Eigentumsprüfung",
     evidence: "Nachweis",
     evidenceHint: "Kontoauszug, unterschriebene Bestätigung oder Prüfreferenz. Vor der Bestätigung erforderlich.",
+    savePending: "Mit ausstehender Prüfung speichern",
+    savedPending: "Adresse gespeichert. Die Eigentümerprüfung steht aus.",
     dateAdded: "Hinzugefügt am",
     lastUpdated: "Zuletzt aktualisiert",
     status: {

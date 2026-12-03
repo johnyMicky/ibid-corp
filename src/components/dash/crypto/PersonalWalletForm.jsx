@@ -45,10 +45,11 @@ export function PersonalWalletForm({ open, onOpenChange, clientEmail, initial })
 
   const mutation = useMutation({
     mutationFn: (payload) => save({ data: payload }),
-    onSuccess: () => {
+    onSuccess: (_saved, payload) => {
       queryClient.invalidateQueries({ queryKey: ["personal-wallets"] });
       queryClient.invalidateQueries({ queryKey: ["client"] });
-      toast.success(t("pw.saved"));
+      queryClient.invalidateQueries({ queryKey: ["client-preview"] });
+      toast.success(t(payload.ownershipStatus === "pending" ? "pw.savedPending" : "pw.saved"));
       onOpenChange(false);
     },
     onError: (err) => setError(err?.message || t("dash.errorGeneric")),
@@ -62,8 +63,8 @@ export function PersonalWalletForm({ open, onOpenChange, clientEmail, initial })
   const check = form.address.trim() ? validateAddress(form.network, form.address) : null;
   const networks = networksForAsset(form.asset);
 
-  const submit = (event) => {
-    event.preventDefault();
+  const missingEvidence = form.ownershipStatus === "verified" && !form.evidence.trim();
+  const submit = (ownershipStatus) => {
     setError("");
     if (!form.address.trim()) {
       setError(t("pw.required"));
@@ -74,7 +75,7 @@ export function PersonalWalletForm({ open, onOpenChange, clientEmail, initial })
       setError(t("pw.invalid"));
       return;
     }
-    if (form.ownershipStatus === "verified" && !form.evidence.trim()) {
+    if (ownershipStatus === "verified" && missingEvidence) {
       setError(t("pw.evidenceHint"));
       return;
     }
@@ -86,7 +87,7 @@ export function PersonalWalletForm({ open, onOpenChange, clientEmail, initial })
       address: validation.address,
       label: form.label,
       evidence: form.evidence,
-      ownershipStatus: form.ownershipStatus,
+      ownershipStatus,
     });
   };
 
@@ -97,7 +98,10 @@ export function PersonalWalletForm({ open, onOpenChange, clientEmail, initial })
           <DialogTitle>{initial ? t("pw.edit") : t("pw.add")}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          submit(form.ownershipStatus);
+        }} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t("pw.asset")} required>
               <Select value={form.asset} onChange={(event) => setAsset(event.target.value)}>
@@ -184,6 +188,11 @@ export function PersonalWalletForm({ open, onOpenChange, clientEmail, initial })
             <button type="button" onClick={() => onOpenChange(false)} className={btn.ghost}>
               {t("dash.cancel")}
             </button>
+            {missingEvidence && (
+              <button type="button" disabled={mutation.isPending} className={btn.ghost} onClick={() => submit("pending")}>
+                {t("pw.savePending")}
+              </button>
+            )}
             <button type="submit" disabled={mutation.isPending} className={btn.primary}>
               {mutation.isPending ? t("dash.saving") : t("pw.save")}
             </button>
