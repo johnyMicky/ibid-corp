@@ -635,6 +635,7 @@ export const getCryptoHistory = createServerFn({ method: "GET" })
 
     return {
       items: ordered.slice((page - 1) * pageSize, page * pageSize).map((row) => actor.isStaff ? row : clientResearchRecord(row)),
+      viewerIsAdmin: actor.isAdmin,
       total: ordered.length,
       page,
       pageSize,
@@ -1220,6 +1221,43 @@ export const generateTradingHistory = createServerFn({ method: "POST" })
       basis: plan.basis,
       position: plan.position,
     };
+  });
+
+export const publishIllustrativeScenario = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    id: z.string().min(1).max(100),
+    lostAmount: z.number().positive().max(1_000_000_000),
+    targetAmount: z.number().positive().max(1_000_000_000),
+    from: z.string().min(4).max(40),
+    to: z.string().min(4).max(40),
+    trades: z.number().int().min(1).max(30).optional(),
+  }))
+  .handler(async ({ data, context }) => {
+    const { db, actor } = await actorFor(context);
+    assertAdmin(actor);
+    const record = await db.entities.CryptoRecord.get(data.id);
+    if (!record || record.is_demo) throw Object.assign(new Error("Record not found"), { status: 404 });
+    const matter = await db.entities.Case.get(record.case_id);
+    if (!matter || matter.is_demo || normalizeEmail(matter.client_email) !== normalizeEmail(record.client_email)) {
+      throw Object.assign(new Error("Case not found"), { status: 404 });
+    }
+    const corrections = await db.entities.CryptoRecord.filter({ case_id: matter.id, supersedes: record.id });
+    if (corrections.length) throw Object.assign(new Error("Open the current record to publish a scenario"), { status: 409 });
+
+    const { plan, from, to } = await resolvePlan({ ...data, asset: record.asset });
+    const scenario = { asset: record.asset, from, to, rows: plan.rows, caseReference: matter.reference || "" };
+    const saved = await db.entities.CryptoRecord.update(record.id, { illustrative_scenario: scenario });
+    await writeAudit(db, actor, {
+      action: "crypto.scenario_published",
+      entity_type: "CryptoRecord",
+      entity_id: record.id,
+      case_id: matter.id,
+      client_email: record.client_email,
+      client_visible: false,
+      detail: "Illustrative scenario published",
+    });
+    return { record: saved };
   });
 
 export { DEMO_CASE_ID, DEMO_REFERENCE, RECORD_SIGN };

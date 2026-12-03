@@ -3,10 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { AlertTriangle, Check, Sparkles } from "lucide-react";
-import { generateTradingHistory } from "@/lib/crypto-fns";
+import { generateTradingHistory, publishIllustrativeScenario } from "@/lib/crypto-fns";
 import { fiat } from "@/lib/crypto-assets";
 import { useI18n } from "@/lib/i18n";
 import { Field, Input, btn } from "../primitives";
+import { IllustrativeScenarios } from "./IllustrativeScenarios";
 import { TradingStatement } from "./TradingStatement";
 
 /**
@@ -18,6 +19,8 @@ export function TradingPlanPanel({ record, onUpdated }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const run = useServerFn(generateTradingHistory);
+  const publish = useServerFn(publishIllustrativeScenario);
+  const simulationOnly = !record.is_demo;
   const [current, setCurrent] = useState(record);
   const [form, setForm] = useState({
     start: String(record.lost_amount ?? ""),
@@ -33,7 +36,7 @@ export function TradingPlanPanel({ record, onUpdated }) {
 
   const mutation = useMutation({
     mutationFn: (confirm) =>
-      run({
+      (simulationOnly ? publish : run)({
         data: {
           id: record.id,
           lostAmount: Number(form.start) || 0,
@@ -61,7 +64,8 @@ export function TradingPlanPanel({ record, onUpdated }) {
       queryClient.invalidateQueries({ queryKey: ["client-preview"] });
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["portfolio"] });
-      toast.success(t("cr.historySaved"));
+      queryClient.invalidateQueries({ queryKey: ["case"] });
+      toast.success(simulationOnly ? "Illustrative Scenario published" : t("cr.historySaved"));
     },
     onError: (err) => {
       const message = err?.message || t("dash.errorGeneric");
@@ -83,8 +87,9 @@ export function TradingPlanPanel({ record, onUpdated }) {
 
   return (
     <div className="space-y-2.5">
+      {simulationOnly && <p className="text-sm font-semibold">Illustrative Scenario</p>}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <Field label={`${t("cr.startBalance")} (USD)`} required>
+        <Field label={`${simulationOnly ? "Simulation starting value" : t("cr.startBalance")} (USD)`} required>
           <Input
             type="text"
             inputMode="decimal"
@@ -94,7 +99,7 @@ export function TradingPlanPanel({ record, onUpdated }) {
             placeholder="0.00"
           />
         </Field>
-        <Field label={`${t("cr.targetBalance")} (USD)`} hint={t("cr.planHint")}>
+        <Field label={`${simulationOnly ? "Simulation target value" : t("cr.targetBalance")} (USD)`} hint={t("cr.planHint")}>
           <Input
             type="text"
             inputMode="decimal"
@@ -138,7 +143,7 @@ export function TradingPlanPanel({ record, onUpdated }) {
         className={`${btn.ghost} w-full`}
       >
         <Sparkles className="h-3.5 w-3.5" />
-        {mutation.isPending ? t("cr.generating") : t("cr.autoGenerate")}
+        {mutation.isPending ? t("cr.generating") : simulationOnly ? "Generate and publish simulation" : t("cr.autoGenerate")}
       </button>
 
       {proposal && (
@@ -164,7 +169,7 @@ export function TradingPlanPanel({ record, onUpdated }) {
         </div>
       )}
 
-      <TradingStatement record={shown} />
+      {simulationOnly ? <IllustrativeScenarios scenarios={current.illustrative_scenario ? [current.illustrative_scenario] : []} /> : <TradingStatement record={shown} />}
     </div>
   );
 }

@@ -221,6 +221,7 @@ export function CryptoHistory({ scope = "client", clientEmail, caseId, pageSize 
         open={!!selected}
         onOpenChange={(next) => !next && setSelected(null)}
         showInternal={showInternal}
+        canPublishScenario={data?.viewerIsAdmin && !superseded?.has(selected?.id)}
         onCorrect={
           onCorrect && !superseded?.has(selected?.id)
             ? (record) => {

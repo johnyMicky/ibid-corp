@@ -1,3 +1,4 @@
+import { IllustrativeScenarios } from "@/components/dash/crypto/IllustrativeScenarios";
 import { createFileRoute } from "@tanstack/react-router";
 import useClientPreview, { validatePreviewSearch } from "@/hooks/useClientPreview";
 import { Eye, Plus } from "lucide-react";
@@ -136,6 +137,8 @@ function ClientPreviewPage() {
           </div>
           <ColdWalletsList accounts={accounts.filter((account) => account.kind === "wallet")} />
         </div>
+
+        <IllustrativeScenarios scenarios={data.scenarios} />
 
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2">

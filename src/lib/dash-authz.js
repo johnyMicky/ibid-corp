@@ -101,7 +101,7 @@ export function forClient(record) {
 }
 
 export function clientResearchRecord(record) {
-  const { internal_comment, trading_history, ...visible } = record;
+  const { internal_comment, trading_history, illustrative_scenario, ...visible } = record;
   return {
     ...visible,
     trading_history: record.is_demo || (record.trading_history_verified && !record.trading_history_simulated) ? trading_history ?? [] : [],

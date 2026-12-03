@@ -1,3 +1,4 @@
+import { illustrativeScenarios } from "@/lib/illustrative-scenarios";
 import { verifyUpload } from "./files.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -146,12 +147,13 @@ export const getCase = createServerFn({ method: "GET" })
     const record = await loadCase(db, actor, data.id);
     if (!record) return null;
 
-    const [findings, transactions, documents, messages, activity] = await Promise.all([
+    const [findings, transactions, documents, messages, activity, crypto] = await Promise.all([
       db.entities.ResearchFinding.filter({ case_id: record.id }),
       db.entities.TransactionRecord.filter({ case_id: record.id }),
       db.entities.DocumentRecord.filter({ case_id: record.id }),
       db.entities.Message.filter({ case_id: record.id }),
       db.entities.AuditLog.filter({ case_id: record.id }),
+      db.entities.CryptoRecord.filter({ case_id: record.id }),
     ]);
 
     return {
@@ -160,6 +162,7 @@ export const getCase = createServerFn({ method: "GET" })
         ? sortNewest(findings)
         : sortNewest(findings.filter((item) => item.client_visible !== false)),
       transactions: sortNewest(transactions),
+      scenarios: illustrativeScenarios(crypto, record.client_email),
       documents: sortNewest(documents),
       messages: sortNewest(messages).reverse(),
       activity: actor.isStaff

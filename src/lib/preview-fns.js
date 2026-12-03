@@ -1,3 +1,4 @@
+import { illustrativeScenarios } from "@/lib/illustrative-scenarios";
 import { createServerFn } from "@tanstack/react-start";
 import { requireUser } from "@/lib/auth-middleware";
 import { z } from "zod";
@@ -78,6 +79,7 @@ export const getClientPreview = createServerFn({ method: "GET" })
       cases: orderedCases.map(withoutStaffNotes),
       documents: sortNewest(documents),
       crypto: sortNewest(crypto.filter((record) => record.case_id !== "demo-wallet")).map(clientResearchRecord),
+      scenarios: illustrativeScenarios(crypto, email),
       balances: await buildClientBalances(crypto, profile.preferred_currency || "USD"),
       accountRequests: sortNewest(accountRequests),
       bankRequests: sortNewest(bankRequests),

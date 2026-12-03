@@ -1,3 +1,4 @@
+import { IllustrativeScenarios } from "@/components/dash/crypto/IllustrativeScenarios";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -150,11 +151,12 @@ function ClientCase() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="tracing" className="mt-4">
+        <TabsContent value="tracing" className="mt-4 space-y-4">
           <Card>
             <CardHeader title={t("dash.tracing")} subtitle={t("c.tracingBody")} />
             <TransactionsTable transactions={data.transactions} />
           </Card>
+          <IllustrativeScenarios scenarios={data.scenarios} />
         </TabsContent>
 
         <TabsContent value="documents" className="mt-4 space-y-4">
