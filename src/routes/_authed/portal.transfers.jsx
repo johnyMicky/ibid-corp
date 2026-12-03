@@ -1,3 +1,4 @@
+import { WithdrawalRequestsCard } from "@/components/dash/banking/WithdrawalRequestsCard";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -96,25 +97,10 @@ function TransfersPage() {
         )}
       </Card>
 
-      <Card className="mt-4">
-        <CardHeader title={t("lk.withdrawalRequests")} subtitle={t("lk.withdrawalReviewNote")} />
-        {submission.isError && <p role="alert" className="px-5 py-3 text-sm text-dash-red">{submission.error.message}</p>}
-        {requests.isPending && <Loading rows={2} />}
-        {requests.isError && <ErrorState onRetry={() => requests.refetch()} />}
-        {requests.isSuccess && !withdrawals.length && <p className="px-5 py-3 text-sm">{t("lk.noWithdrawalRequests")}</p>}
-        <ul className="divide-y divide-dash-line">
-          {withdrawals.map((row) => (
-            <li key={row.id} className="px-5 py-3 text-sm">
-              <div className="flex justify-between gap-3">
-                <span>{row.label} · {row.reference}</span>
-                <strong>{row.status === "declined" ? t("lk.withdrawalRejected") :
-                  ["pending", "requested"].includes(row.status) ? t("lk.withdrawalPending") : row.status}</strong>
-              </div>
-              {row.rejection_comment && <p className="mt-1 whitespace-pre-wrap break-words">{row.rejection_comment}</p>}
-            </li>
-          ))}
-        </ul>
-      </Card>
+      {submission.isError && <p role="alert" className="mt-4 text-sm text-dash-red">{submission.error.message}</p>}
+      {requests.isPending && <Loading rows={2} />}
+      {requests.isError && <ErrorState onRetry={() => requests.refetch()} />}
+      {requests.isSuccess && <WithdrawalRequestsCard withdrawals={withdrawals} />}
 
       <p className="mt-3 rounded-[3px] border border-dashed border-dash-line bg-white px-4 py-3 text-[10.5px] leading-relaxed text-navy/45">
         {t("lk.transfersNote")}

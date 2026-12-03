@@ -21,6 +21,7 @@ const PREVIEW_LINKS = {
   "/portal/exchange": "/client-preview/exchange",
   "/portal/exchange-fiat": "/client-preview/exchange-fiat",
   "/portal/linked": "/client-preview/linked",
+  "/portal/transfers": "/client-preview/transfers",
 };
 
 export function ClientPreviewShell({ profile, children }) {
