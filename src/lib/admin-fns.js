@@ -336,7 +336,13 @@ const sortedNotes = (rows) =>
 
 const clientRequests = ({ accountRequests, bankRequests, exchanges, fiatExchanges, documentRequests }) =>
   [
-    ...accountRequests.map((row) => requestRow("account", row, row.label || row.asset)),
+    ...accountRequests.map((row) => {
+      const withdrawal = ["withdraw_review", "withdraw"].includes(row.purpose);
+      return {
+        ...requestRow(withdrawal ? "withdrawal" : "account", row, row.label || row.asset),
+        ...(withdrawal && { comment: row.rejection_comment || "", isDemo: !!row.is_demo }),
+      };
+    }),
     ...bankRequests.map((row) => requestRow("bank", row, row.bank_name || row.full_name)),
     ...exchanges.map((row) => requestRow("exchange", row, `${row.from_asset} → ${row.to_asset}`)),
     ...fiatExchanges.map((row) => requestRow("fiat", row, `${row.from_asset} → ${row.currency}`)),

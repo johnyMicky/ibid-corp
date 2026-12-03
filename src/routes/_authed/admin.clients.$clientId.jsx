@@ -313,7 +313,7 @@ function ClientDetail() {
         />
       )}
 
-      {tab === "requests" && <RequestsTab t={t} requests={data.requests || []} />}
+      {tab === "requests" && <RequestsTab t={t} requests={data.requests || []} canReject={data.viewerIsAdmin} onChanged={invalidate} />}
     </div>
   );
 }

@@ -72,7 +72,7 @@ export function ClientAccountsView({
       />
 
       <AccountRequestsCard
-        requests={requests}
+        requests={requests.filter((row) => row.purpose !== "withdraw_review")}
         prices={prices}
         currency={currency}
         clientEmail={clientEmail}

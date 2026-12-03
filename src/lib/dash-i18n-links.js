@@ -9,6 +9,14 @@ const en = {
     navLinked: "Linked accounts",
     navTransfers: "Withdraw / Deposit",
     navTransactions: "Transaction history",
+    requestWithdrawalReview: "Request withdrawal review",
+    withdrawalRequests: "Withdrawal requests",
+    withdrawalReviewNote: "Requests are reviewed by the team. Contact the institution to move funds.",
+    noWithdrawalRequests: "No withdrawal requests.",
+    withdrawalRejected: "Rejected",
+    withdrawalPending: "Pending",
+    rejectWithdrawal: "Reject withdrawal request",
+    withdrawalComment: "Comment visible to the client",
     transfersBody:
       "Balances sit with the institutions on your file. Deposits and withdrawals are arranged with the desk after verification.",
     transfersNote:
@@ -98,6 +106,14 @@ const fr = {
     navLinked: "Comptes liés",
     navTransfers: "Dépôt / Retrait",
     navTransactions: "Historique des transactions",
+    requestWithdrawalReview: "Demander une revue de retrait",
+    withdrawalRequests: "Demandes de retrait",
+    withdrawalReviewNote: "Notre équipe examine les demandes. Contactez votre établissement pour transférer des fonds.",
+    noWithdrawalRequests: "Aucune demande de retrait.",
+    withdrawalRejected: "Rejetée",
+    withdrawalPending: "En attente",
+    rejectWithdrawal: "Rejeter la demande de retrait",
+    withdrawalComment: "Commentaire visible par le client",
     transfersBody:
       "Les soldes sont détenus par les établissements de votre dossier. Les dépôts et retraits sont organisés avec le desk après vérification.",
     transfersNote:
@@ -187,6 +203,14 @@ const de = {
     navLinked: "Verknüpfte Konten",
     navTransfers: "Einzahlung / Auszahlung",
     navTransactions: "Transaktionshistorie",
+    requestWithdrawalReview: "Auszahlungsprüfung anfragen",
+    withdrawalRequests: "Auszahlungsanfragen",
+    withdrawalReviewNote: "Unser Team prüft Anfragen. Wenden Sie sich für eine Überweisung an Ihr Institut.",
+    noWithdrawalRequests: "Keine Auszahlungsanfragen.",
+    withdrawalRejected: "Abgelehnt",
+    withdrawalPending: "Ausstehend",
+    rejectWithdrawal: "Auszahlungsanfrage ablehnen",
+    withdrawalComment: "Für den Kunden sichtbarer Kommentar",
     transfersBody:
       "Guthaben liegen bei den Instituten Ihrer Akte. Ein- und Auszahlungen werden nach Prüfung mit dem Desk abgewickelt.",
     transfersNote:

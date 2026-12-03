@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowDownToLine, ArrowUpFromLine, Wallet } from "lucide-react";
+import { listAccountRequests, requestWithdrawalReview } from "@/lib/account-fns";
 import { listLinkedAccounts } from "@/lib/link-fns";
 import { useI18n } from "@/lib/i18n";
-import { Card, CardHeader, EmptyState, ErrorState, Loading, PageHeader, StatusBadge, formatDate, money } from "@/components/dash/primitives";
+import { Card, CardHeader, EmptyState, ErrorState, Loading, PageHeader, StatusBadge, btn, formatDate, money } from "@/components/dash/primitives";
 import { InstitutionMark } from "@/components/dash/banking/InstitutionMark";
 import { CurrencyMark } from "@/components/dash/banking/CurrencyMark";
 
@@ -23,6 +24,15 @@ function TransfersPage() {
     queryFn: () => fetchAccounts({ data: {} }),
   });
 
+  const queryClient = useQueryClient();
+  const listRequests = useServerFn(listAccountRequests);
+  const submitRequest = useServerFn(requestWithdrawalReview);
+  const requests = useQuery({ queryKey: ["account-requests"], queryFn: () => listRequests({ data: {} }) });
+  const submission = useMutation({
+    mutationFn: (accountId) => submitRequest({ data: { accountId } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["account-requests"] }),
+  });
+  const withdrawals = (requests.data?.items || []).filter((row) => ["withdraw_review", "withdraw"].includes(row.purpose));
   const accounts = data?.items || [];
 
   return (
@@ -71,19 +81,39 @@ function TransfersPage() {
                       <ArrowDownToLine className="h-3 w-3" aria-hidden="true" />
                       {t("bk.deposit")}
                     </Link>
-                    <Link
-                      to="/portal/messages"
-                      className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-dash-line px-2 text-[10.5px] font-medium text-navy/70 transition hover:border-navy/30 hover:text-navy"
-                    >
+                    <button type="button" className={btn.ghost}
+                      disabled={account.status !== "linked" || submission.isPending || requests.isPending ||
+                        withdrawals.some((row) => row.source_account_id === account.id && row.status === "pending")}
+                      onClick={() => submission.mutate(account.id)}>
                       <ArrowUpFromLine className="h-3 w-3" aria-hidden="true" />
-                      {t("bk.withdraw")}
-                    </Link>
+                      {t("lk.requestWithdrawalReview")}
+                    </button>
                   </div>
                 </li>
               );
             })}
           </ul>
         )}
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader title={t("lk.withdrawalRequests")} subtitle={t("lk.withdrawalReviewNote")} />
+        {submission.isError && <p role="alert" className="px-5 py-3 text-sm text-dash-red">{submission.error.message}</p>}
+        {requests.isPending && <Loading rows={2} />}
+        {requests.isError && <ErrorState onRetry={() => requests.refetch()} />}
+        {requests.isSuccess && !withdrawals.length && <p className="px-5 py-3 text-sm">{t("lk.noWithdrawalRequests")}</p>}
+        <ul className="divide-y divide-dash-line">
+          {withdrawals.map((row) => (
+            <li key={row.id} className="px-5 py-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <span>{row.label} · {row.reference}</span>
+                <strong>{row.status === "declined" ? t("lk.withdrawalRejected") :
+                  ["pending", "requested"].includes(row.status) ? t("lk.withdrawalPending") : row.status}</strong>
+              </div>
+              {row.rejection_comment && <p className="mt-1 whitespace-pre-wrap break-words">{row.rejection_comment}</p>}
+            </li>
+          ))}
+        </ul>
       </Card>
 
       <p className="mt-3 rounded-[3px] border border-dashed border-dash-line bg-white px-4 py-3 text-[10.5px] leading-relaxed text-navy/45">

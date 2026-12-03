@@ -2,7 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { documentedHoldings } from "@/lib/crypto-assets";
-import { assertAccountActive } from "@/lib/dash-authz";
+import { randomUUID } from "node:crypto";
+import { adminDb } from "./firebase-admin.server";
+import { assertAccountActive, assertAdmin, resolveActor, writeAudit } from "@/lib/dash-authz";
 
 const newReference = () => `NA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
@@ -325,4 +327,87 @@ export const requestDeposit = createServerFn({ method: "POST" })
     }).catch(() => null);
 
     return record;
+  });
+
+// This review tracks correspondence about an external account. It does not
+// reserve funds, use the research ledger, or submit a provider transaction.
+export const requestWithdrawalReview = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ accountId: z.string().min(1).max(150) }))
+  .handler(async ({ data, context }) => {
+    const db = context.getServices().data;
+    const caller = context.user;
+    await assertAccountActive(db, caller.email);
+    if (caller.role !== "client" || caller.is_demo) {
+      throw Object.assign(new Error("Client access required"), { status: 403 });
+    }
+
+    const accountRef = adminDb.collection("linkedAccounts").doc(data.accountId);
+    const requests = adminDb.collection("accountRequests");
+    const pending = requests.where("client_email", "==", caller.email)
+      .where("source_account_id", "==", data.accountId)
+      .where("purpose", "==", "withdraw_review")
+      .where("status", "==", "pending").limit(1);
+
+    return adminDb.runTransaction(async (transaction) => {
+      const [account, existing] = await Promise.all([transaction.get(accountRef), transaction.get(pending)]);
+      const source = account.data();
+      if (!source || source.client_email !== caller.email || source.status !== "linked" || source.is_demo) {
+        throw Object.assign(new Error("Choose an active linked account"), { status: 404 });
+      }
+      if (!existing.empty) return { id: existing.docs[0].id };
+      const ref = requests.doc();
+      const now = new Date().toISOString();
+      transaction.create(ref, {
+        client_email: caller.email,
+        client_name: caller.full_name || caller.email,
+        source_account_id: account.id,
+        label: source.institution || "Linked account",
+        reference: `WR-${randomUUID().slice(0, 8).toUpperCase()}`,
+        purpose: "withdraw_review",
+        status: "pending",
+        created_date: now,
+        updated_date: now,
+      });
+      return { id: ref.id };
+    });
+  });
+
+export const rejectWithdrawalReview = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(150), comment: z.string().trim().min(1).max(1000) }))
+  .handler(async ({ data, context }) => {
+    const services = context.getServices();
+    const actor = await resolveActor(services, context.user);
+    assertAdmin(actor);
+    const ref = adminDb.collection("accountRequests").doc(data.id);
+    const request = await adminDb.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      const row = snapshot.data();
+      if (!row || row.is_demo || (row.purpose !== "withdraw_review" && row.purpose !== "withdraw")) {
+        throw Object.assign(new Error("Withdrawal request not found"), { status: 404 });
+      }
+      if (row.status === "declined" && row.rejection_comment === data.comment) return null;
+      if (!["pending", "requested"].includes(row.status)) {
+        throw Object.assign(new Error("This request is no longer pending"), { status: 409 });
+      }
+      const now = new Date().toISOString();
+      transaction.update(ref, {
+        status: "declined",
+        rejection_comment: data.comment,
+        reviewed_by: actor.email,
+        reviewed_at: now,
+        updated_date: now,
+      });
+      return row;
+    });
+    if (request) await writeAudit(services.data, actor, {
+      action: "account.withdrawal_rejected",
+      entity_type: "AccountRequest",
+      entity_id: data.id,
+      client_email: request.client_email,
+      reason: data.comment,
+      client_visible: false,
+    });
+    return { ok: true };
   });
