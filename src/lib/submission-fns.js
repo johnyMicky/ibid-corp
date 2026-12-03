@@ -8,6 +8,7 @@ export const submitClientText = createServerFn({ method: "POST" })
   .validator(z.object({
     requestId: z.uuid(),
     subject: z.string().trim().min(1).max(120),
+    transactionUrl: z.string().trim().max(180).optional(),
     details: z.string().trim().min(1).max(4000),
   }))
   .handler(({ data, context }) => saveSubmission(context.user, data));

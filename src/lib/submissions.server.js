@@ -5,10 +5,12 @@ import { adminDb } from "./firebase-admin.server.js";
 import { entities } from "./firebase-data.server.js";
 import { limitRequest } from "./rate-limit.server.js";
 
+import { verifyPublicTransaction } from "./public-transaction.server.js";
+
 const records = () => adminDb.collection("clientSubmissions");
 const PAGE_SIZE = 20;
 
-export async function saveSubmission(user, { requestId, subject, details }) {
+export async function saveSubmission(user, { requestId, subject, details, transactionUrl }) {
   if (user.role !== "client" || user.is_demo) {
     throw Object.assign(new Error("Client account required"), { status: 403 });
   }
@@ -18,12 +20,14 @@ export async function saveSubmission(user, { requestId, subject, details }) {
   if ((await ref.get()).exists) return { id };
 
   await limitRequest("client-submissions", user.id, 10);
+  const transaction = transactionUrl ? await verifyPublicTransaction(transactionUrl) : undefined;
   const profiles = await entities.ClientProfile.filter({ user_email: user.email });
   const profile = profiles.find((item) => item.auth_uid === user.id);
   try {
     await ref.create({
       subject,
       details,
+      ...(transaction && { transaction }),
       client_uid: user.id,
       client_name: profile?.full_name || user.full_name || user.email,
       client_email: user.email,

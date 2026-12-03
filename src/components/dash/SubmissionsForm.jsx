@@ -12,6 +12,7 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
   const workspace = useQueryClient().getQueryData(["workspace"]);
   const [subject, setSubject] = useState("");
   const [details, setDetails] = useState("");
+  const [transactionUrl, setTransactionUrl] = useState("");
   const requestId = useRef(null);
   const sending = useRef(false);
 
@@ -20,6 +21,7 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
     onSuccess: () => {
       setSubject("");
       setDetails("");
+      setTransactionUrl("");
       requestId.current = null;
     },
     onSettled: () => { sending.current = false; },
@@ -36,7 +38,7 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
     if (readOnly || sending.current || !subject.trim() || !details.trim()) return;
     requestId.current ??= crypto.randomUUID();
     sending.current = true;
-    submission.mutate({ requestId: requestId.current, subject, details });
+    submission.mutate({ requestId: requestId.current, subject, details, transactionUrl: transactionUrl.trim() || undefined });
   }
 
   const unavailable = readOnly ? profile?.is_demo || profile?.status === "suspended"
@@ -63,6 +65,11 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
           <Field label={t("submissions.subject")} required>
             <Input aria-describedby="submission-safety" name="subject" required maxLength={120}
               value={subject} disabled={readOnly || submission.isPending} onChange={(event) => changeField(setSubject, event)} />
+          </Field>
+          <Field label={t("submissions.transactionLink")} hint={t("submissions.transactionLinkHint")}>
+            <Input type="url" name="transactionUrl" maxLength={180} placeholder="https://…/tx/…"
+              aria-describedby="submission-safety" value={transactionUrl} disabled={readOnly || submission.isPending}
+              onChange={(event) => changeField(setTransactionUrl, event)} />
           </Field>
           <Field label={t("submissions.details")} required>
             <Textarea aria-describedby="submission-safety" name="details" required maxLength={4000}
