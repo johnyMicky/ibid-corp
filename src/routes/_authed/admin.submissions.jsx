@@ -57,13 +57,13 @@ function SubmissionsInbox() {
                 </time>
               </div>
             </summary>
-            {item.transaction?.url && (
-              <p className="px-5 pb-3 pl-11 text-sm">
-                <a className="text-dash-red underline" href={item.transaction.url} target="_blank" rel="noopener noreferrer">
-                  {t("submissions.transactionLink")} · {item.transaction.network}
+            {(item.transactions || (item.transaction ? [item.transaction] : [])).map((transaction, index) => (
+              <p key={transaction.url} className="px-5 pb-3 pl-11 text-sm">
+                <a className="text-dash-red underline" href={transaction.url} target="_blank" rel="noopener noreferrer">
+                  {t("submissions.transactionLink")} {index + 1} · {transaction.network}
                 </a>
               </p>
-            )}
+            ))}
             <p className="whitespace-pre-wrap break-words px-5 pb-5 pl-11 text-[13px] leading-relaxed text-navy/80">{item.details}</p>
           </details>
         ))}

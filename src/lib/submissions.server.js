@@ -10,7 +10,7 @@ import { verifyPublicTransaction } from "./public-transaction.server.js";
 const records = () => adminDb.collection("clientSubmissions");
 const PAGE_SIZE = 20;
 
-export async function saveSubmission(user, { requestId, subject, details, transactionUrl }) {
+export async function saveSubmission(user, { requestId, subject, details, transactionUrl, transactionUrls }) {
   if (user.role !== "client" || user.is_demo) {
     throw Object.assign(new Error("Client account required"), { status: 403 });
   }
@@ -20,14 +20,16 @@ export async function saveSubmission(user, { requestId, subject, details, transa
   if ((await ref.get()).exists) return { id };
 
   await limitRequest("client-submissions", user.id, 10);
-  const transaction = transactionUrl ? await verifyPublicTransaction(transactionUrl) : undefined;
+  const links = [...new Set(transactionUrls ?? (transactionUrl ? [transactionUrl] : []))];
+  const verified = await Promise.all(links.map(verifyPublicTransaction));
+  const transactions = [...new Map(verified.map((transaction) => [transaction.url, transaction])).values()];
   const profiles = await entities.ClientProfile.filter({ user_email: user.email });
   const profile = profiles.find((item) => item.auth_uid === user.id);
   try {
     await ref.create({
       subject,
       details,
-      ...(transaction && { transaction }),
+      ...(transactions.length && { transactions }),
       client_uid: user.id,
       client_name: profile?.full_name || user.full_name || user.email,
       client_email: user.email,

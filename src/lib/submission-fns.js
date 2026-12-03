@@ -8,8 +8,11 @@ export const submitClientText = createServerFn({ method: "POST" })
   .validator(z.object({
     requestId: z.uuid(),
     subject: z.string().trim().min(1).max(120),
+    transactionUrls: z.array(z.string().trim().min(1).max(180)).max(30).optional(),
     transactionUrl: z.string().trim().max(180).optional(),
-    details: z.string().trim().min(1).max(4000),
+    details: z.string().trim().max(4000),
+  }).refine((data) => Boolean(data.details || data.transactionUrl || data.transactionUrls?.length), {
+    message: "Enter a comment or a public transaction link",
   }))
   .handler(({ data, context }) => saveSubmission(context.user, data));
 

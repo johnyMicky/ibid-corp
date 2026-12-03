@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Send, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Send, ShieldAlert, Plus } from "lucide-react";
 import { Card, CardHeader, Field, Input, PageHeader, Textarea, btn } from "@/components/dash/primitives";
 import { useI18n } from "@/lib/i18n";
 import { submitClientText } from "@/lib/submission-fns";
@@ -12,7 +12,9 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
   const workspace = useQueryClient().getQueryData(["workspace"]);
   const [subject, setSubject] = useState("");
   const [details, setDetails] = useState("");
-  const [transactionUrl, setTransactionUrl] = useState("");
+  const [transactionUrls, setTransactionUrls] = useState(["", ""]);
+  const links = transactionUrls.map((url) => url.trim()).filter(Boolean);
+  const valid = Boolean(subject.trim() && (details.trim() || links.length));
   const requestId = useRef(null);
   const sending = useRef(false);
 
@@ -21,24 +23,24 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
     onSuccess: () => {
       setSubject("");
       setDetails("");
-      setTransactionUrl("");
+      setTransactionUrls(["", ""]);
       requestId.current = null;
     },
     onSettled: () => { sending.current = false; },
   });
 
-  function changeField(setValue, event) {
-    setValue(event.target.value);
+  function changeField(setValue, value) {
+    setValue(value);
     requestId.current = null;
     submission.reset();
   }
 
   function send(event) {
     event.preventDefault();
-    if (readOnly || sending.current || !subject.trim() || !details.trim()) return;
+    if (readOnly || sending.current || !valid) return;
     requestId.current ??= crypto.randomUUID();
     sending.current = true;
-    submission.mutate({ requestId: requestId.current, subject, details, transactionUrl: transactionUrl.trim() || undefined });
+    submission.mutate({ requestId: requestId.current, subject, details, transactionUrls: links });
   }
 
   const unavailable = readOnly ? profile?.is_demo || profile?.status === "suspended"
@@ -64,21 +66,34 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
           </div>
           <Field label={t("submissions.subject")} required>
             <Input aria-describedby="submission-safety" name="subject" required maxLength={120}
-              value={subject} disabled={readOnly || submission.isPending} onChange={(event) => changeField(setSubject, event)} />
+              value={subject} disabled={readOnly || submission.isPending} onChange={(event) => changeField(setSubject, event.target.value)} />
           </Field>
-          <Field label={t("submissions.transactionLink")} hint={t("submissions.transactionLinkHint")}>
-            <Input type="url" name="transactionUrl" maxLength={180} placeholder="https://…/tx/…"
-              aria-describedby="submission-safety" value={transactionUrl} disabled={readOnly || submission.isPending}
-              onChange={(event) => changeField(setTransactionUrl, event)} />
-          </Field>
-          <Field label={t("submissions.details")} required>
-            <Textarea aria-describedby="submission-safety" name="details" required maxLength={4000}
+          <fieldset className="space-y-3" disabled={readOnly || submission.isPending}>
+            <legend className="mb-2 text-xs font-semibold">{t("submissions.transactionLink")}</legend>
+            <p className="text-xs text-navy/65">{t("submissions.transactionLinkHint")}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {transactionUrls.map((url, index) => (
+                <Field key={index} label={`${t("submissions.transactionLink")} ${index + 1}`}>
+                  <Input type="url" maxLength={180} placeholder="https://…/tx/…" value={url}
+                    aria-describedby="submission-safety"
+                    onChange={(event) => changeField(setTransactionUrls, transactionUrls.map((value, position) =>
+                      position === index ? event.target.value : value))} />
+                </Field>
+              ))}
+            </div>
+            <button type="button" className={btn.ghost} disabled={transactionUrls.length >= 30}
+              onClick={() => setTransactionUrls((current) => [...current, ""])}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> {t("submissions.addTransaction")}
+            </button>
+          </fieldset>
+          <Field label={t("submissions.comment")}>
+            <Textarea aria-describedby="submission-safety" name="details" maxLength={4000}
               className="min-h-[144px] resize-y" value={details} disabled={readOnly || submission.isPending}
-              onChange={(event) => changeField(setDetails, event)} />
+              onChange={(event) => changeField(setDetails, event.target.value)} />
           </Field>
           <div className="flex flex-wrap items-center gap-3 border-t border-dash-line pt-4">
             <button type="submit" className={btn.primary}
-              disabled={readOnly || submission.isPending || !subject.trim() || !details.trim()}>
+              disabled={readOnly || submission.isPending || !valid}>
               <Send aria-hidden="true" className="h-3.5 w-3.5" />
               {t(submission.isPending ? "submissions.sending" : "submissions.submit")}
             </button>
