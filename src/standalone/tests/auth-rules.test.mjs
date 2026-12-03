@@ -9,6 +9,7 @@ import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from "fireba
 import { deleteApp } from "firebase/app";
 import { provisionAccount } from "../../lib/provision-account.server.js";
 import { entities, servicesFor } from "../../lib/firebase-data.server.js";
+import { listSubmissions, saveSubmission } from "../../lib/submissions.server.js";
 import { resolveActor, canSeeCase } from "../../lib/dash-authz.js";
 
 const projectId = "demo-ibid-corp";
@@ -21,6 +22,8 @@ after(async () => rules?.cleanup());
 test("end users cannot bypass the server or write a staff grant", async () => {
   const testDb = rules.authenticatedContext("alice", { role: "super_admin" }).firestore();
   await assertFails(getDoc(doc(testDb, "cases", "someone-else")));
+  await assertFails(getDoc(doc(testDb, "clientSubmissions", "someone-else")));
+  await assertFails(setDoc(doc(testDb, "clientSubmissions", "forged"), { client_email: "someone-else" }));
   await assertFails(setDoc(doc(testDb, "staffAccess", "alice"), { role: "super_admin" }));
   await assertFails(getDoc(doc(rules.unauthenticatedContext().firestore(), "usernames", "alice")));
 });
@@ -29,6 +32,8 @@ test("provisioning binds Firebase UID and enforces each role and case ownership"
   const suffix = randomUUID().slice(0, 8);
   const agentsCase = { agent_email: `agent-${suffix}@test.example`, client_email: `client-${suffix}@test.example` };
   const apps = [];
+  const payload = { requestId: randomUUID(), subject: "Case update", details: "I located the requested documents." };
+  let submission;
   try {
     for (const role of ["client", "agent", "admin", "super_admin"]) {
       const username = `${role}-${suffix}`;
@@ -43,11 +48,31 @@ test("provisioning binds Firebase UID and enforces each role and case ownership"
       const { user } = await signInWithEmailAndPassword(auth, email, password);
       const bearer = new Headers({ Authorization: `Bearer ${await user.getIdToken()}` });
       const service = servicesFor(new Request("http://localhost", { headers: bearer }));
-      const actor = await resolveActor(service, await service.auth.me());
+      const session = await service.auth.me();
+      const actor = await resolveActor(service, session);
       assert.equal(actor.role, role);
       assert.equal(canSeeCase(actor, agentsCase), true);
       const unrelated = { agent_email: "other-agent@test.example", client_email: "other@test.example" };
       assert.equal(canSeeCase(actor, unrelated), role === "admin" || role === "super_admin");
+      if (role === "client") {
+        const saves = await Promise.all([saveSubmission(session, payload), saveSubmission(session, payload)]);
+        assert.deepEqual(saves[0], saves[1]);
+        submission = saves[0];
+        await assert.rejects(listSubmissions(session), /administrator/i);
+      } else {
+        await assert.rejects(saveSubmission(session, payload), /client account/i);
+        if (role === "agent") {
+          await assert.rejects(listSubmissions(session), /administrator/i);
+        } else {
+          const { items } = await listSubmissions(session);
+          const saved = items.find((item) => item.id === submission.id);
+          assert.equal(saved.client_email, agentsCase.client_email);
+          assert.equal(saved.client_name, "client");
+          assert.equal(saved.subject, payload.subject);
+          assert.equal(saved.details, payload.details);
+          assert.ok(Number.isFinite(Date.parse(saved.created_date)));
+        }
+      }
       await entities.ClientProfile.update(account.id, { status: "suspended" });
       await assert.rejects(servicesFor(new Request("http://localhost", { headers: bearer })).auth.me(), /suspended/i);
     }

@@ -4,10 +4,12 @@ import {
   FileText,
   FolderOpen,
   History,
+  Inbox,
   Landmark,
   LayoutDashboard,
   MessageSquare,
   Repeat,
+  Send,
   UserCog,
   Users,
   Wallet,
@@ -24,6 +26,7 @@ export const CLIENT_NAV = [
   { key: "dash.myCases", to: "/portal/cases", icon: FolderOpen },
   { key: "dash.documents", to: "/portal/documents", icon: FileText },
   { key: "dash.messages", to: "/portal/messages", icon: MessageSquare },
+  { key: "submissions.title", to: "/portal/submissions", icon: Send },
   { key: "dash.profile", to: "/portal/profile", icon: UserCog },
 ];
 
@@ -32,6 +35,7 @@ export const CLIENT_NAV = [
 export const STAFF_NAV = [
   { key: "dash.overview", to: "/admin", icon: LayoutDashboard, exact: true },
   { key: "crm.nav", label: "CRM", to: "/admin/clients", icon: Users },
+  { key: "submissions.title", to: "/admin/submissions", icon: Inbox, admin: true },
   { key: "um.nav", to: "/admin/users", icon: UserCog, admin: true },
 ];
 

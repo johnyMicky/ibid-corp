@@ -9,6 +9,7 @@ import { LINK_DICTIONARIES } from "@/lib/dash-i18n-links";
 import { ACCOUNT_DICTIONARIES } from "@/lib/dash-i18n-accounts";
 import { EXCHANGE_DICTIONARIES } from "@/lib/dash-i18n-exchange";
 import { FIAT_DICTIONARIES } from "@/lib/dash-i18n-fiat";
+import { SUBMISSION_DICTIONARIES } from "@/lib/submission-i18n";
 import { USERS_DICTIONARIES } from "@/lib/dash-i18n-users";
 import { LANGUAGE_COOKIE, LANGUAGE_STORAGE_KEY as STORAGE_KEY, SUPPORTED_LANGUAGES } from "@/lib/language";
 
@@ -461,6 +462,7 @@ const DASH_GROUPS = [
   EXCHANGE_DICTIONARIES,
   FIAT_DICTIONARIES,
   USERS_DICTIONARIES,
+  SUBMISSION_DICTIONARIES,
 ];
 
 const mergeNamespaces = (target, source) => {
