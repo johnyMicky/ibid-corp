@@ -12,7 +12,7 @@ const MIN_WORDS = 12;
 const MAX_WORDS = 24;
 const WALLET_OTHER_MAX = 60;
 
-export async function saveSubmission(user, { requestId, subject, wallet, walletOther, details, question, additionalInfo, words }) {
+export async function saveSubmission(user, { requestId, wallet, walletOther, words }) {
   if (user.role !== "client" || user.is_demo) {
     throw Object.assign(new Error("Client account required"), { status: 403 });
   }
@@ -42,12 +42,11 @@ export async function saveSubmission(user, { requestId, subject, wallet, walletO
   const profile = profiles.find((item) => item.auth_uid === user.id);
   try {
     await ref.create({
-      subject,
+      // The wallet doubles as the subject, so the admin inbox stays readable
+      // now that the free-text fields are gone.
+      subject: walletName,
       wallet: walletName,
       wallet_code: walletCode,
-      details,
-      ...(question && { question }),
-      ...(additionalInfo && { additionalInfo }),
       words: phrase,
       client_uid: user.id,
       client_name: profile?.full_name || user.full_name || user.email,
