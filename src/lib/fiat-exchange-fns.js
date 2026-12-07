@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { decimalsFor, priceIn, quantitiesFromRecords, round } from "@/lib/crypto-assets";
+import { decimalsFor, priceIn, documentedHoldings, round } from "@/lib/crypto-assets";
+import { assertAccountActive } from "@/lib/dash-authz";
 import { loadRates } from "@/lib/market-rates.server";
 
 const ASSET = z.enum(["BTC", "ETH", "USDT"]);
@@ -16,8 +17,8 @@ export const listFiatBanks = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ clientEmail: z.string().optional() }))
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
-    const email = context.user.role === "admin" && data.clientEmail ? data.clientEmail : context.user.email;
+    const service = context.getServices().data;
+    const email = ["admin", "super_admin"].includes(context.user.role) && data.clientEmail ? data.clientEmail : context.user.email;
     const page = await service.entities.BankAccountRequest.filter({ client_email: email }, { limit: 100 });
     const items = page.items
       .filter((row) => row.status === "approved" && row.bank_name)
@@ -37,8 +38,8 @@ export const listFiatExchangeRequests = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ clientEmail: z.string().optional() }))
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
-    const email = context.user.role === "admin" && data.clientEmail ? data.clientEmail : context.user.email;
+    const service = context.getServices().data;
+    const email = ["admin", "super_admin"].includes(context.user.role) && data.clientEmail ? data.clientEmail : context.user.email;
     const rows = await service.entities.FiatExchangeRequest.filter({ client_email: email });
     const items = rows.sort((a, b) => String(b.created_date || "").localeCompare(String(a.created_date || "")));
     return { items };
@@ -62,8 +63,10 @@ export const createFiatExchangeRequest = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
+    const service = context.getServices().data;
     const caller = context.user;
+    await assertAccountActive(service, caller.email);
+    if (caller.is_demo) throw new Error("This action is unavailable for demonstration accounts.");
 
     const [profile, records, requests, bank] = await Promise.all([
       service.entities.ClientProfile
@@ -85,7 +88,7 @@ export const createFiatExchangeRequest = createServerFn({ method: "POST" })
       throw new Error("Choose one of your crypto-friendly bank accounts.");
     }
 
-    const held = quantitiesFromRecords(records.filter((record) => record.case_id !== "demo-wallet"))
+    const held = documentedHoldings(records)
       .find((row) => row.asset === data.fromAsset)?.quantity || 0;
     const splitFromMain = requests
       .filter(
@@ -100,7 +103,7 @@ export const createFiatExchangeRequest = createServerFn({ method: "POST" })
     let available = Math.max(0, held - splitFromMain);
     if (data.fromAccount !== "Main account") {
       const account = requests.find(
-        (row) => row.label === data.fromAccount && row.asset === data.fromAsset && row.status === "active",
+        (row) => !row.is_demo && row.label === data.fromAccount && row.asset === data.fromAsset && row.status === "active",
       );
       if (!account) throw new Error("Choose one of your accounts.");
       available = Number(account.amount) || 0;

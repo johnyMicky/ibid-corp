@@ -1,30 +1,22 @@
+import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from "firebase/auth";
+import { clientAuth } from "@/lib/firebase-client";
+import { completeMyProfile } from "@/lib/profile-fns";
 import { Mail, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
 import { AuthLayout } from "@/components/auth/AuthLayout";
-import { MfaFlow } from "@/components/auth/MfaFlow";
-import { MfaScreen } from "@/components/auth/MfaParts";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 import { CountrySelect } from "@/components/forms/CountrySelect";
 import { PhoneInput } from "@/components/forms/PhoneInput";
 import { toE164 } from "@/lib/phone";
 import { AuthError, AuthLink, GoogleButton, OrDivider, SubmitButton, authInputWithIconClass } from "@/components/auth/parts";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { oauthErrorKey, translateAuthError } from "@/lib/authMessages";
-import { ensureClientProfile } from "@/lib/clientProfile";
 import { useI18n } from "@/lib/i18n";
 
-const isAlreadyVerified = (err) => err?.status === 400 && /already verified/i.test(err?.message ?? "");
 
-/**
- * The /register page: register → OTP → verifyOtp → setToken. Registration alone
- * does not sign the user in (the account is unverified), so the code step is never
- * skipped and loginViaEmailPassword is never called right after register.
- */
 export function RegisterPage() {
   const returnTo = safeReturnTo();
   const destination = returnTo === "/" ? "/dashboard" : returnTo;
@@ -37,12 +29,10 @@ export function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [accepted, setAccepted] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
   const [step, setStep] = useState("form");
   const [error, setError] = useState("");
   const [errorKey, setErrorKey] = useState("");
   const [busy, setBusy] = useState(false);
-  const [mfaChallenge, setMfaChallenge] = useState(null);
 
   useEffect(() => {
     const key = oauthErrorKey();
@@ -85,8 +75,10 @@ export function RegisterPage() {
 
     setBusy(true);
     try {
-      await base44.auth.register({ email, password });
-      setStep("otp");
+      const { user } = await createUserWithEmailAndPassword(clientAuth(), email, password);
+      setStep("verification");
+      await updateProfile(user, { displayName: fullName.trim() });
+      await sendEmailVerification(user);
     } catch (err) {
       setError(translateAuthError(err, t));
     } finally {
@@ -94,107 +86,42 @@ export function RegisterPage() {
     }
   }
 
-  async function verify(e) {
-    e.preventDefault();
+  async function verify(event) {
+    event.preventDefault();
     setError("");
-    setErrorKey("");
     setBusy(true);
     try {
-      const result = await base44.auth.verifyOtp({ email, otpCode });
-      if (result?.mfa_required) {
-        setMfaChallenge(result);
+      const user = clientAuth().currentUser;
+      await user.reload();
+      if (!user.emailVerified) {
+        setError(t("um.verificationPending"));
         return;
       }
-      if (result?.access_token) base44.auth.setToken(result.access_token);
-
-      // Name and client profile: best effort, never blocking the sign-in itself.
-      try {
-        await base44.auth.updateMe({ full_name: fullName.trim() });
-      } catch {
-        /* the account works without the display name */
-      }
-      try {
-        await ensureClientProfile(
-          { email, full_name: fullName.trim(), role: "user" },
-          { country, phone: toE164(phone, phoneCountry || country) },
-        );
-      } catch {
-        /* created on first dashboard visit instead */
-      }
-
-      window.location.href = destination;
-    } catch (err) {
-      // Verified server-side but the answer never arrived: the code is spent and
-      // there is no token, so the only way forward is a normal sign-in.
-      if (isAlreadyVerified(err)) setStep("already_verified");
-      else setError(translateAuthError(err, t));
+      await user.getIdToken(true);
+      await completeMyProfile({ data: { country, phone: toE164(phone, phoneCountry || country), full_name: fullName.trim() } });
+      window.location.assign(destination);
+    } catch (error) {
+      setError(translateAuthError(error, t));
+    } finally {
       setBusy(false);
     }
   }
 
-  async function resend() {
-    setError("");
-    try {
-      await base44.auth.resendOtp(email);
-      toast(t("auth.codeSent"), { description: t("auth.codeSentDesc") });
-    } catch (err) {
-      if (isAlreadyVerified(err)) setStep("already_verified");
-      else setError(translateAuthError(err, t));
-    }
-  }
-
-  // The account is verified; the second sign-in step replaces the whole page and finishes signing in.
-  if (mfaChallenge) {
-    return (
-      <MfaScreen>
-        <MfaFlow challenge={mfaChallenge} returnTo={destination} />
-      </MfaScreen>
-    );
-  }
-
-  if (step === "already_verified") {
+  if (step === "verification") {
     return (
       <AuthLayout icon={UserPlus} title={t("auth.registerTitle")} subtitle={t("auth.registerSubtitle")}>
-        <p className="mb-4 text-[12.5px] leading-relaxed text-navy/60">
-          {t("auth.alreadyVerified", { email })}
-        </p>
-        <AuthLink
-          to="/login"
-          returnTo={returnTo}
-          className="inline-flex h-11 w-full items-center justify-center rounded-[3px] bg-navy text-[13px] font-medium text-white hover:bg-navy/90"
-        >
-          {t("auth.signIn")}
-        </AuthLink>
-      </AuthLayout>
-    );
-  }
-
-  if (step === "otp") {
-    return (
-      <AuthLayout icon={UserPlus} title={t("auth.registerTitle")} subtitle={t("auth.registerSubtitle")}>
-        <form onSubmit={verify}>
-          <p className="mb-4 text-[12.5px] leading-relaxed text-navy/60">
-            {t("auth.otpSent", { email })}
-          </p>
+        <form onSubmit={verify} className="space-y-3">
+          <p className="text-[12.5px] text-navy/60">{t("um.verificationLink")} {email}</p>
           <AuthError>{error}</AuthError>
-          <div className="mb-6 flex justify-center">
-            <InputOTP maxLength={6} value={otpCode} onChange={setOtpCode} autoFocus autoComplete="one-time-code">
-              <InputOTPGroup>
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <InputOTPSlot key={i} index={i} />
-                ))}
-              </InputOTPGroup>
-            </InputOTP>
-          </div>
-          <SubmitButton busy={busy} busyLabel={t("auth.verifying")} disabled={busy || otpCode.length < 6}>
-            {t("auth.verify")}
-          </SubmitButton>
-          <p className="mt-4 text-center text-[11.5px] text-navy/50">
-            {t("auth.didntReceive")}{" "}
-            <button type="button" onClick={resend} className="font-medium text-brand hover:underline">
-              {t("auth.resend")}
-            </button>
-          </p>
+          <SubmitButton busy={busy} busyLabel={t("auth.verifying")}>{t("auth.verify")}</SubmitButton>
+          <button type="button" className="text-brand hover:underline" onClick={async () => {
+            try {
+              await sendEmailVerification(clientAuth().currentUser);
+              toast.success(t("um.verificationLink"));
+            } catch (error) {
+              setError(translateAuthError(error, t));
+            }
+          }}>{t("auth.resend")}</button>
         </form>
       </AuthLayout>
     );

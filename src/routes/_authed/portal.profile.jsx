@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { KeyRound, ShieldCheck } from "lucide-react";
-import { base44 } from "@/api/base44Client";
 import { getWorkspace, updateMyProfile } from "@/lib/dash-fns";
 import { useAuth } from "@/lib/AuthContext";
 import { LANGUAGES, useI18n } from "@/lib/i18n";
@@ -110,23 +109,13 @@ function ProfilePage() {
 
         <div className="space-y-4">
           <Card>
-            <CardHeader title={t("dash.twoFactor")} subtitle={t("dash.twoFactorHint")} />
+            <CardHeader title={t("dash.changePassword")} />
             <div className="space-y-2 p-5">
-              <Link to="/mfa" className={`${btn.ghost} w-full`}>
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {t("dash.twoFactor")}
-              </Link>
-              <button
-                type="button"
-                onClick={async () => {
-                  await base44.auth.resetPasswordRequest(user?.email).catch(() => null);
-                  toast.success(t("auth.resetSent"));
-                }}
-                className={`${btn.ghost} w-full`}
-              >
+
+              <Link to="/change-password" className={`${btn.ghost} w-full`}>
                 <KeyRound className="h-3.5 w-3.5" />
                 {t("dash.changePassword")}
-              </button>
+              </Link>
               <button type="button" onClick={() => logout()} className={`${btn.ghost} w-full text-dash-red`}>
                 {t("dash.logout")}
               </button>

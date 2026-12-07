@@ -1,221 +1,90 @@
-// Stage 1 acceptance tests: authentication boundaries and client data isolation.
-// Requires the Firebase emulator; see standalone/README.md.
-//
-//   firebase emulators:exec --only firestore,auth "node --test tests/"
-
-import test from "node:test";
+import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import {
-  initializeTestEnvironment,
-  assertFails,
-  assertSucceeds,
-} from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { assertFails, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { initializeApp } from "firebase/app";
+import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from "firebase/auth";
+import { deleteApp } from "firebase/app";
+import { provisionAccount } from "../../lib/provision-account.server.js";
+import { entities, servicesFor } from "../../lib/firebase-data.server.js";
+import { listSubmissions, saveSubmission } from "../../lib/submissions.server.js";
+import { resolveActor, canSeeCase } from "../../lib/dash-authz.js";
 
-const projectId = "ibid-corp-migration-test";
-let env;
+const projectId = "demo-ibid-corp";
+let rules;
+before(async () => {
+  rules = await initializeTestEnvironment({ projectId, firestore: { rules: await readFile("firestore.rules", "utf8") } });
+});
+after(async () => rules?.cleanup());
 
-test.before(async () => {
-  env = await initializeTestEnvironment({
-    projectId,
-    // Run from the repository root (the npm script does), where firestore.rules lives.
-    firestore: { rules: readFileSync("firestore.rules", "utf8") },
-  });
+test("end users cannot bypass the server or write a staff grant", async () => {
+  const testDb = rules.authenticatedContext("alice", { role: "super_admin" }).firestore();
+  await assertFails(getDoc(doc(testDb, "cases", "someone-else")));
+  await assertFails(getDoc(doc(testDb, "clientSubmissions", "someone-else")));
+  await assertFails(setDoc(doc(testDb, "clientSubmissions", "forged"), { client_email: "someone-else" }));
+  await assertFails(setDoc(doc(testDb, "staffAccess", "alice"), { role: "super_admin" }));
+  await assertFails(getDoc(doc(rules.unauthenticatedContext().firestore(), "usernames", "alice")));
 });
 
-test.after(async () => {
-  await env?.cleanup();
+test("provisioning binds Firebase UID and enforces each role and case ownership", async () => {
+  const suffix = randomUUID().slice(0, 8);
+  const agentsCase = { agent_email: `agent-${suffix}@test.example`, client_email: `client-${suffix}@test.example` };
+  const apps = [];
+  const payload = { requestId: randomUUID(), subject: "Case update", details: "I located the requested documents." };
+  let submission;
+  try {
+    for (const role of ["client", "agent", "admin", "super_admin"]) {
+      const username = `${role}-${suffix}`;
+      const email = `${username}@test.example`;
+      const password = randomUUID();
+      const account = await provisionAccount({ username, email, password, role, full_name: role, status: "active" }, "test");
+      await assert.rejects(provisionAccount({ username, email: `other-${email}`, password, role, full_name: role, status: "active" }, "test"), /username/i);
+      const app = initializeApp({ apiKey: "emulator", projectId }, username);
+      apps.push(app);
+      const auth = getAuth(app);
+      connectAuthEmulator(auth, `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`, { disableWarnings: true });
+      const { user } = await signInWithEmailAndPassword(auth, email, password);
+      const bearer = new Headers({ Authorization: `Bearer ${await user.getIdToken()}` });
+      const service = servicesFor(new Request("http://localhost", { headers: bearer }));
+      const session = await service.auth.me();
+      const actor = await resolveActor(service, session);
+      assert.equal(actor.role, role);
+      assert.equal(canSeeCase(actor, agentsCase), true);
+      const unrelated = { agent_email: "other-agent@test.example", client_email: "other@test.example" };
+      assert.equal(canSeeCase(actor, unrelated), role === "admin" || role === "super_admin");
+      if (role === "client") {
+        const saves = await Promise.all([saveSubmission(session, payload), saveSubmission(session, payload)]);
+        assert.deepEqual(saves[0], saves[1]);
+        submission = saves[0];
+        await assert.rejects(listSubmissions(session), /administrator/i);
+      } else {
+        await assert.rejects(saveSubmission(session, payload), /client account/i);
+        if (role === "agent") {
+          await assert.rejects(listSubmissions(session), /administrator/i);
+        } else {
+          const { items } = await listSubmissions(session);
+          const saved = items.find((item) => item.id === submission.id);
+          assert.equal(saved.client_email, agentsCase.client_email);
+          assert.equal(saved.client_name, "client");
+          assert.equal(saved.subject, payload.subject);
+          assert.equal(saved.details, payload.details);
+          assert.ok(Number.isFinite(Date.parse(saved.created_date)));
+        }
+      }
+      await entities.ClientProfile.update(account.id, { status: "suspended" });
+      await assert.rejects(servicesFor(new Request("http://localhost", { headers: bearer })).auth.me(), /suspended/i);
+    }
+  } finally {
+    await Promise.all(apps.map(deleteApp));
+  }
 });
 
-const asClient = (email, uid) =>
-  env.authenticatedContext(uid, { email, role: "client", status: "active" }).firestore();
-
-const asAdmin = (email = "admin@ibid-corp.test") =>
-  env.authenticatedContext("admin-uid", { email, role: "admin", status: "active" }).firestore();
-
-const asSuspended = (email, uid) =>
-  env.authenticatedContext(uid, { email, role: "client", status: "suspended" }).firestore();
-
-test.beforeEach(async () => {
-  await env.clearFirestore();
-  await env.withSecurityRulesDisabled(async (context) => {
-    const db = context.firestore();
-    await setDoc(doc(db, "cases", "case-1"), {
-      client_email: "alice@example.com",
-      reference: "RC-2026-0001",
-      status: "investigation",
-    });
-    await setDoc(doc(db, "cases", "case-2"), {
-      client_email: "bob@example.com",
-      reference: "RC-2026-0002",
-      status: "new",
-    });
-    await setDoc(doc(db, "caseInternals", "case-1"), { internal_notes: "staff only" });
-  });
-});
-
-test("a client reads its own case", async () => {
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertSucceeds(getDoc(doc(db, "cases", "case-1")));
-});
-
-test("a client cannot read another client's case", async () => {
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertFails(getDoc(doc(db, "cases", "case-2")));
-});
-
-test("staff-only case material is unreachable for a client", async () => {
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertFails(getDoc(doc(db, "caseInternals", "case-1")));
-});
-
-test("an admin reads every case and the staff-only material", async () => {
-  const db = asAdmin();
-  await assertSucceeds(getDoc(doc(db, "cases", "case-2")));
-  await assertSucceeds(getDoc(doc(db, "caseInternals", "case-1")));
-});
-
-test("a client cannot grant itself the admin role", async () => {
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertFails(
-    setDoc(doc(db, "clientProfiles", "alice-uid"), {
-      user_email: "alice@example.com",
-      role: "admin",
-      status: "active",
-    }),
-  );
-});
-
-test("a client creates its own profile as a plain client", async () => {
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertSucceeds(
-    setDoc(doc(db, "clientProfiles", "alice-uid"), {
-      user_email: "alice@example.com",
-      role: "client",
-      status: "active",
-    }),
-  );
-});
-
-test("a client cannot verify its own wallet address", async () => {
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertFails(
-    setDoc(doc(db, "personalWalletAddresses", "w1"), {
-      client_email: "alice@example.com",
-      asset: "BTC",
-      address: "bc1qexample",
-      ownership_status: "verified",
-    }),
-  );
-});
-
-test("a suspended client cannot write", async () => {
-  const db = asSuspended("alice@example.com", "alice-uid");
-  await assertFails(
-    addDoc(collection(db, "exchangeRequests"), {
-      client_email: "alice@example.com",
-      status: "requested",
-      from_asset: "BTC",
-      from_amount: 0.1,
-      currency: "EUR",
-    }),
-  );
-});
-
-test("the public consultation form accepts an anonymous submission", async () => {
-  const db = env.unauthenticatedContext().firestore();
-  await assertSucceeds(
-    addDoc(collection(db, "enquiries"), {
-      full_name: "Visitor",
-      email: "visitor@example.com",
-      message: "Please call me",
-      created_date: serverTimestamp(),
-    }),
-  );
-});
-
-test("an anonymous visitor cannot read enquiries or audit logs", async () => {
-  const db = env.unauthenticatedContext().firestore();
-  await assertFails(getDoc(doc(db, "auditLogs", "any")));
-  await assertFails(getDoc(doc(db, "enquiries", "any")));
-});
-
-test("a client cannot write an audit log entry", async () => {
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertFails(
-    addDoc(collection(db, "auditLogs"), { actor_email: "alice@example.com", action: "forged" }),
-  );
-});
-
-test("demonstration balances stay admin-only", async () => {
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertFails(getDoc(doc(db, "demoBalances", "btc")));
-});
-
-test("a client cannot read another client's conversation", async () => {
-  await env.withSecurityRulesDisabled(async (context) => {
-    const db = context.firestore();
-    await setDoc(doc(db, "messages", "m1"), {
-      case_id: "case-2",
-      client_email: "bob@example.com",
-      sender_email: "bob@example.com",
-      body: "Private",
-    });
-  });
-
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertFails(getDoc(doc(db, "messages", "m1")));
-});
-
-test("a client cannot read or write financial research records", async () => {
-  await env.withSecurityRulesDisabled(async (context) => {
-    const db = context.firestore();
-    await setDoc(doc(db, "cryptoRecords", "r1"), {
-      client_email: "alice@example.com",
-      case_id: "case-1",
-      asset: "BTC",
-      quantity: 1,
-    });
-  });
-
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertSucceeds(getDoc(doc(db, "cryptoRecords", "r1")));
-  await assertFails(
-    setDoc(doc(db, "cryptoRecords", "r2"), {
-      client_email: "alice@example.com",
-      case_id: "case-1",
-      asset: "BTC",
-      quantity: 999,
-    }),
-  );
-});
-
-test("a client cannot write into another client's profile", async () => {
-  await env.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "clientProfiles", "bob-uid"), {
-      user_email: "bob@example.com",
-      role: "client",
-      status: "active",
-    });
-  });
-
-  const db = asClient("alice@example.com", "alice-uid");
-  await assertFails(
-    setDoc(doc(db, "clientProfiles", "bob-uid"), {
-      user_email: "bob@example.com",
-      role: "client",
-      status: "suspended",
-    }),
-  );
-});
-
-test("an anonymous visitor cannot create a case or a profile", async () => {
-  const db = env.unauthenticatedContext().firestore();
-  await assertFails(
-    setDoc(doc(db, "cases", "forged"), { client_email: "alice@example.com", reference: "X" }),
-  );
-  await assertFails(
-    setDoc(doc(db, "clientProfiles", "forged"), { user_email: "alice@example.com", role: "admin" }),
-  );
+test("bulk message acknowledgement retains existing readers", async () => {
+  const case_id = randomUUID();
+  const msg = await entities.Message.create({ case_id, read_by: ["alice"] });
+  await entities.Message.updateMany({ case_id, read_by: { $nin: ["bob"] } }, { $push: { read_by: "bob" } });
+  assert.deepEqual((await entities.Message.get(msg.id)).read_by, ["alice", "bob"]);
+  assert.equal((await entities.Message.filter({ id: msg.id }, { limit: 1 })).items[0].id, msg.id);
 });

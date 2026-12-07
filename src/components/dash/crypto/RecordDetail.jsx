@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
@@ -5,6 +6,8 @@ import { fiat, tokenAmount } from "@/lib/crypto-assets";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDateTime } from "../primitives";
 import { AssetIcon } from "./AssetIcon";
+import { TradingStatement } from "./TradingStatement";
+import { TradingPlanPanel } from "./TradingPlanPanel";
 import { EntrySourceBadge, VerificationBadge } from "./badges";
 
 const Row = ({ label, children }) => (
@@ -14,8 +17,15 @@ const Row = ({ label, children }) => (
   </div>
 );
 
-export function RecordDetail({ record, open, onOpenChange, showInternal = false, onCorrect }) {
+export function RecordDetail({ record: incoming, open, onOpenChange, showInternal = false, canPublishScenario = false, onCorrect }) {
   const { t } = useI18n();
+  // The panel below saves the record, so the detail follows the saved version.
+  const [live, setLive] = useState(incoming);
+  useEffect(() => {
+    setLive(incoming);
+  }, [incoming?.id]);
+
+  const record = live || incoming;
   if (!record) return null;
 
   const copy = async (value) => {
@@ -31,7 +41,7 @@ export function RecordDetail({ record, open, onOpenChange, showInternal = false,
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-5xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-[15px]">
             <AssetIcon asset={record.asset} size={26} />
@@ -60,7 +70,25 @@ export function RecordDetail({ record, open, onOpenChange, showInternal = false,
           </Row>
           <Row label={t("cr.date")}>{formatDateTime(record.transaction_date || record.created_date)}</Row>
           <Row label={t("cr.type")}>{t(`cr.t.${record.record_type || "research"}`)}</Row>
+          {record.company && <Row label={t("cr.company")}>{record.company}</Row>}
+          {record.bank && <Row label={t("cr.bank")}>{record.bank}</Row>}
+          {record.exchange && <Row label={t("cr.exchangeWallet")}>{record.exchange}</Row>}
           {record.case_reference && <Row label={t("cr.case")}>{record.case_reference}</Row>}
+          {record.lost_amount > 0 && (
+            <Row label={record.record_type === "deposit_withdrawal" ? t("cr.amount") : t("cr.lostAmountBase")}>
+              {fiat(record.lost_amount, "USD")}
+            </Row>
+          )}
+          {showInternal && record.target_amount > 0 && (
+            <Row label={t("cr.targetAmountBase")}>{fiat(record.target_amount, "USD")}</Row>
+          )}
+          {!record.is_demo && record.confirmed_amount > 0 &&
+            ((record.confirmed_by && record.confirmed_at) || (record.confirmed_evidence_source && record.confirmed_evidence_uri)) && (
+              <Row label={t("cr.confirmedAmount")}>{fiat(record.confirmed_amount, "USD")}</Row>
+          )}
+          {record.unconfirmed_profit > 0 && (
+            <Row label={t("cr.unconfirmedProfit")}>{fiat(record.unconfirmed_profit, "USD")}</Row>
+          )}
           {record.description && <Row label={t("cr.clientComment")}>{record.description}</Row>}
           {record.supersedes && <Row label={t("cr.supersedes")}>{record.supersedes}</Row>}
           {record.tx_hash && (
@@ -85,14 +113,20 @@ export function RecordDetail({ record, open, onOpenChange, showInternal = false,
 
         <p className="text-[10px] leading-relaxed text-navy/40">{t("val.disclaimer")}</p>
 
+        {showInternal && (record.is_demo || canPublishScenario) ? (
+          <TradingPlanPanel key={record.id} record={record} onUpdated={setLive} />
+        ) : (
+          <TradingStatement record={record} />
+        )}
+
         {onCorrect && (
           <div className="flex justify-end">
             <button
               type="button"
               onClick={() => onCorrect(record)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-dash-line px-2.5 text-[11px] text-navy/65 hover:border-navy/30 hover:text-navy"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-dash-red px-3 text-[11px] font-semibold text-white transition hover:bg-dash-red/90"
             >
-              {t("cr.correct")}
+              {t("cr.editRecord")}
             </button>
           </div>
         )}

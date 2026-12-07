@@ -59,7 +59,7 @@ function AboutPage() {
               end a matter as readily as findings that extend it.
             </p>
             <p className="text-[14px] leading-[1.8] text-navy/70">
-              The work is done by named agents in four offices, with local counsel in every
+              The work is done by named agents, with local counsel in every
               jurisdiction we file in. When a file reaches court, the person who built the trace is
               the person who explains it.
             </p>
@@ -71,9 +71,9 @@ function AboutPage() {
         <div className="mx-auto max-w-[1320px] px-6 lg:px-10">
           <SectionLabel>Branches</SectionLabel>
           <h2 className="mt-4 font-heading text-[30px] leading-[1.1] tracking-[-0.015em] text-navy lg:text-[38px]">
-            Four offices, one file.
+            Office contact information.
           </h2>
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid gap-5 sm:grid-cols-2">
             {OFFICES.map((office) => (
               <div key={office.city} className="flex flex-col rounded-[4px] border border-border bg-white p-6">
                 <p className="text-[9px] font-medium uppercase tracking-[0.18em] text-brand">
@@ -88,15 +88,18 @@ function AboutPage() {
                     <MapPin className="mt-[2px] h-3.5 w-3.5 shrink-0 text-navy/30" />
                     {office.address}
                   </p>
-                  <p className="flex gap-2">
+                  {office.phone && <p className="flex gap-2">
                     <Phone className="mt-[2px] h-3.5 w-3.5 shrink-0 text-navy/30" />
-                    {office.phone}
-                  </p>
+                    <a href={`tel:${office.phone.replace(/[^\d+]/g, "")}`}>
+                      {office.phoneLabel && `${office.phoneLabel} · `}
+                      {office.phone}
+                    </a>
+                  </p>}
                 </div>
-                <p className="mt-4 text-[11px] leading-relaxed text-navy/45">{office.focus}</p>
-                <p className="mt-2 text-[10.5px] uppercase tracking-[0.1em] text-navy/35">
+                {office.focus && <p className="mt-4 text-[11px] leading-relaxed text-navy/45">{office.focus}</p>}
+                {office.hours && <p className="mt-2 text-[10.5px] uppercase tracking-[0.1em] text-navy/35">
                   {office.hours}
-                </p>
+                </p>}
               </div>
             ))}
           </div>

@@ -15,45 +15,105 @@
       "type": "string",
       "description": "Case reference, for lists"
     },
+    "company": {
+      "type": "string",
+      "description": "Company or platform the record happened with, e.g. the exchange or broker the funds went through. The case opened with the record is named after it."
+    },
     "client_email": {
       "type": "string",
       "description": "Owner of the case"
     },
     "asset": {
       "type": "string",
-      "description": "Asset type",
-      "enum": [
-        "BTC",
-        "ETH",
-        "USDT"
-      ],
-      "enumColors": [
-        "yellow",
-        "purple",
-        "green"
-      ],
-      "default": "BTC"
+      "description": "Cryptocurrency ticker of the record, e.g. BTC, ETH, SOL"
     },
     "record_type": {
       "type": "string",
-      "description": "What kind of entry this is",
+      "description": "What kind of entry this is: the first research entry of a client, later trading activity, or a withdrawal and deposit record.",
       "enum": [
         "deposit",
         "withdrawal",
+        "trading",
         "transfer",
         "adjustment",
         "correction",
-        "research"
+        "research",
+        "deposit_withdrawal"
       ],
       "enumColors": [
         "green",
         "red",
+        "purple",
         "blue",
         "yellow",
         "purple",
-        "gray"
+        "gray",
+        "blue"
       ],
       "default": "research"
+    },
+    "bank": {
+      "type": "string",
+      "description": "Bank involved in the record, when one was"
+    },
+    "exchange": {
+      "type": "string",
+      "description": "Exchange involved in the record, when one was"
+    },
+    "lost_amount": {
+      "type": "number",
+      "description": "Amount the client reports as lost in this record, in USD"
+    },
+    "target_amount": {
+      "type": "number",
+      "description": "Amount the client aims to recover in this record, in USD"
+    },
+    "unconfirmed_profit": {
+      "type": "number",
+      "description": "Profit figure the desk enters by hand for this record, in USD. Standalone: never derived from the balances, the trading history or the market price."
+    },
+    "trading_history": {
+      "type": "array",
+      "description": "Trading activity behind the target amount: an opening deposit equal to the lost amount, then buy and sell operations across the record period, ending with the achieved profit.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "Date of the operation"
+          },
+          "type": {
+            "type": "string",
+            "description": "Operation performed",
+            "enum": [
+              "deposit",
+              "buy",
+              "sell"
+            ],
+            "enumColors": [
+              "blue",
+              "green",
+              "purple"
+            ]
+          },
+          "price": {
+            "type": "number",
+            "description": "Market price per token at the operation, in USD"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Token quantity moved by the operation"
+          },
+          "value": {
+            "type": "number",
+            "description": "Value of the operation, in USD"
+          },
+          "profit": {
+            "type": "number",
+            "description": "Profit realised by a sell operation, in USD"
+          }
+        }
+      }
     },
     "entry_source": {
       "type": "string",
@@ -108,7 +168,12 @@
     },
     "transaction_date": {
       "type": "string",
-      "description": "Date of the underlying transaction",
+      "description": "First day of the transaction period",
+      "format": "date"
+    },
+    "transaction_end_date": {
+      "type": "string",
+      "description": "Last day of the transaction period",
       "format": "date"
     },
     "tx_hash": {
@@ -130,15 +195,21 @@
         "client_reported",
         "documented",
         "verified",
-        "confirmed_recovery"
+        "confirmed_recovery",
+        "confirmed",
+        "unconfirmed",
+        "under_investigation"
       ],
       "enumColors": [
         "gray",
         "blue",
         "purple",
-        "green"
+        "green",
+        "green",
+        "gray",
+        "yellow"
       ],
-      "default": "client_reported"
+      "default": "unconfirmed"
     },
     "notes": {
       "type": "string",

@@ -1,9 +1,11 @@
+import { lastPublishedRate, savePublishedRate } from "./rate-cache.server.js";
 // Server-only market data. Three keyless providers are tried in order so a
 // single provider outage, rate limit or geo block never leaves the calculator
 // without a price. A successful response is cached for 60 seconds, and the last
 // good response is kept indefinitely so a stale quote can still be shown with a
 // warning instead of "unavailable". No price is ever invented.
-import { ASSET_CODES } from "@/lib/crypto-assets";
+import { ASSET_CODES } from "./crypto-assets.js";
+import { getFiatRates } from "./fx.server.js";
 
 const TTL_MS = 60 * 1000;
 const TIMEOUT_MS = 7000;
@@ -41,15 +43,15 @@ const PROVIDERS = [
       const usd = {};
       const eur = {};
       const gbp = {};
-      let lastUpdated = 0;
+      let lastUpdated = Infinity;
       for (const code of ASSET_CODES) {
         const quote = json?.[COINGECKO_IDS[code]] || {};
         usd[code] = Number(quote.usd) || 0;
         eur[code] = Number(quote.eur) || 0;
         gbp[code] = Number(quote.gbp) || 0;
-        lastUpdated = Math.max(lastUpdated, Number(quote.last_updated_at) * 1000 || 0);
+        lastUpdated = Math.min(lastUpdated, Number(quote.last_updated_at) * 1000 || 0);
       }
-      return { usd, eur, gbp, lastUpdated: lastUpdated || Date.now() };
+      return { usd, eur, gbp, lastUpdated: Number.isFinite(lastUpdated) ? lastUpdated : 0 };
     },
   },
   {
@@ -84,16 +86,22 @@ const PROVIDERS = [
   },
 ];
 
-/** EUR and GBP per USD, used only when a provider quotes USD alone. */
-async function fetchFx() {
-  try {
-    const json = await getJson("https://open.er-api.com/v6/latest/USD");
-    const eur = Number(json?.rates?.EUR) || 0;
-    const gbp = Number(json?.rates?.GBP) || 0;
-    return eur && gbp ? { eur, gbp } : null;
-  } catch {
-    return null;
-  }
+/**
+ * EUR and GBP per USD, derived once from the ECB euro reference rates. A
+ * provider that quotes only USD is completed from the official publication, and
+ * the source string carries the publication date so the rate is never anonymous.
+ */
+function fxFromEcb(fx) {
+  const usd = Number(fx?.rates?.USD) || 0;
+  const gbp = Number(fx?.rates?.GBP) || 0;
+  if (!(usd > 0) || !(gbp > 0)) return null;
+  return {
+    eur: 1 / usd,
+    gbp: gbp / usd,
+    source: fx.source,
+    referenceDate: fx.referenceDate,
+    stale: !!fx.stale,
+  };
 }
 
 function assemble(raw, fx, providerName) {
@@ -106,16 +114,19 @@ function assemble(raw, fx, providerName) {
       code,
       decimals: decimalsFor(code),
       usd,
-      eur: round(eur),
-      gbp: round(gbp),
+      eur: round(eur, code === "USDT" ? 6 : 2),
+      gbp: round(gbp, code === "USDT" ? 6 : 2),
       lastUpdated: Number(raw.lastUpdated) || Date.now(),
     };
   });
   const usedFx = assets.some((asset) => !Number(raw.eur?.[asset.code] || 0) || !Number(raw.gbp?.[asset.code] || 0));
   return {
     assets,
-    source: usedFx && fx ? `${providerName} + open.er-api.com` : providerName,
+    // The reference behind the quote, with its publication date, so a displayed
+    // valuation always names where its fiat rate came from.
+    source: usedFx && fx ? `${providerName} · ${fx.source} ${fx.referenceDate}` : providerName,
     provider: providerName,
+    fx: fx ? { source: fx.source, referenceDate: fx.referenceDate, stale: fx.stale } : null,
     fetchedAt: Date.now(),
   };
 }
@@ -138,6 +149,7 @@ const empty = () => ({
   })),
   source: "",
   provider: "",
+  fx: null,
   fetchedAt: 0,
 });
 
@@ -146,12 +158,22 @@ const empty = () => ({
  * Always resolves: on total failure it returns the last good quote, flagged
  * stale, or an empty quote when nothing has ever succeeded.
  */
+const quoteStale = (data) => Boolean(data.fx?.stale)
+  || data.assets.some((asset) => Date.now() - asset.lastUpdated > 5 * 60_000);
+
 export async function loadRates({ force = false } = {}) {
   const now = Date.now();
   if (!force && cache.data && now - cache.at < TTL_MS) {
-    return { ...cache.data, stale: false, cached: true, attempts: [] };
+    return { ...cache.data, stale: quoteStale(cache.data), cached: true, attempts: [] };
   }
 
+  if (!lastGood) {
+    lastGood = await lastPublishedRate("crypto");
+    if (!force && lastGood && now - lastGood.fetchedAt < TTL_MS) {
+      cache = { at: lastGood.fetchedAt, data: lastGood };
+      return { ...lastGood, stale: quoteStale(lastGood), cached: true, attempts: [] };
+    }
+  }
   const attempts = [];
   for (const provider of PROVIDERS) {
     try {
@@ -162,11 +184,15 @@ export async function loadRates({ force = false } = {}) {
       const needsFx = ASSET_CODES.some(
         (code) => !(Number(raw.eur?.[code]) > 0) || !(Number(raw.gbp?.[code]) > 0),
       );
-      const fx = needsFx ? await fetchFx() : null;
+      const fx = needsFx ? fxFromEcb(await getFiatRates()) : null;
+      // Without an official fiat reference the provider cannot complete its
+      // quotes, so the next provider is tried instead of showing zero.
+      if (needsFx && !fx) throw new Error("Fiat reference rates unavailable");
       const data = assemble(raw, fx, provider.name);
       cache = { at: Date.now(), data };
       lastGood = data;
-      return { ...data, stale: false, cached: false, attempts };
+      await savePublishedRate("crypto", data);
+      return { ...data, stale: quoteStale(data), cached: false, attempts };
     } catch (error) {
       attempts.push({ provider: provider.name, error: String(error?.message || error) });
     }

@@ -1,30 +1,11 @@
 import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { submitEnquiry } from "@/lib/public-enquiry-fns";
 import { CountrySelect } from "@/components/forms/CountrySelect";
 import { PhoneInput } from "@/components/forms/PhoneInput";
 import { toE164 } from "@/lib/phone";
 
-const LANGUAGE_OPTIONS = [
-  "English",
-  "French",
-  "German",
-  "Spanish",
-  "Italian",
-  "Dutch",
-  "Arabic",
-  "Mandarin",
-  "Other",
-];
-
-const AREAS = ["Trace", "Investigation", "Legal service", "Solicitor service", "Not sure yet"];
-
-const CALL_TIMES = [
-  "Morning (09:00–12:00)",
-  "Afternoon (12:00–17:00)",
-  "Evening (17:00–20:00)",
-  "Any time",
-];
+import { AREAS, CALL_TIMES, LANGUAGE_OPTIONS } from "@/lib/claim-options";
 
 const EMPTY_FORM = {
   full_name: "",
@@ -93,19 +74,9 @@ export function ClaimForm() {
     }
 
     setStatus("sending");
-    const newReference = `NR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
     try {
-      await base44.entities.Enquiry.create({
-        ...form,
-        phone: phoneValue,
-        reference: newReference,
-        status: "new",
-        // The public form runs in test mode until onboarding is signed off:
-        // every submission is labelled as a demonstration record.
-        is_demo: true,
-      });
-      setReference(newReference);
+      const { reference } = await submitEnquiry({ data: { ...form, phone: phoneValue } });
+      setReference(reference);
       setStatus("sent");
     } catch (submitError) {
       setStatus("idle");

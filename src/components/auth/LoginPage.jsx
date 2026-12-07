@@ -3,8 +3,6 @@ import { useEffect, useState } from "react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthError, AuthLink, GoogleButton, OrDivider, SubmitButton, authInputWithIconClass } from "@/components/auth/parts";
 import { PasswordInput } from "@/components/auth/PasswordInput";
-import { MfaFlow } from "@/components/auth/MfaFlow";
-import { MfaScreen } from "@/components/auth/MfaParts";
 import { loginWithMfa } from "@/lib/authMfa";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { oauthErrorKey, translateAuthError } from "@/lib/authMessages";
@@ -24,7 +22,6 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const [errorKey, setErrorKey] = useState("");
   const [busy, setBusy] = useState(false);
-  const [mfaChallenge, setMfaChallenge] = useState(null);
 
   useEffect(() => {
     try {
@@ -46,11 +43,7 @@ export function LoginPage() {
     setErrorKey("");
     setBusy(true);
     try {
-      const result = await loginWithMfa(email, password);
-      if (result.mfa_required) {
-        setMfaChallenge(result);
-        return;
-      }
+      await loginWithMfa(email, password);
       try {
         if (remember) window.localStorage.setItem(REMEMBERED_EMAIL, email);
         else window.localStorage.removeItem(REMEMBERED_EMAIL);
@@ -65,15 +58,6 @@ export function LoginPage() {
     }
   }
 
-  // The second sign-in step (authenticator app or text message) replaces the whole page.
-  if (mfaChallenge) {
-    return (
-      <MfaScreen>
-        <MfaFlow challenge={mfaChallenge} returnTo={destination} />
-      </MfaScreen>
-    );
-  }
-
   return (
     <AuthLayout title={t("auth.loginTitle")} subtitle={t("auth.loginSubtitle")}>
       <GoogleButton returnTo={destination} onError={setError} />
@@ -83,14 +67,14 @@ export function LoginPage() {
       <form onSubmit={submit} className="space-y-3.5">
         <div>
           <label htmlFor="login-email" className="mb-1.5 block text-[10.5px] font-medium text-navy/70">
-            {t("auth.email")}
+            {t("um.username")} / {t("auth.email")}
           </label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy/25" aria-hidden="true" />
             <input
               id="login-email"
-              type="email"
-              autoComplete="email"
+              type="text"
+              autoComplete="username"
               autoFocus
               placeholder={t("auth.emailPlaceholder")}
               value={email}

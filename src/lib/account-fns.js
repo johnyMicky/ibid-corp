@@ -1,7 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { quantitiesFromRecords } from "@/lib/crypto-assets";
+import { documentedHoldings } from "@/lib/crypto-assets";
+import { randomUUID } from "node:crypto";
+import { adminDb } from "./firebase-admin.server";
+import { assertAccountActive, assertAdmin, resolveActor, writeAudit } from "@/lib/dash-authz";
 
 const newReference = () => `NA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
@@ -10,10 +13,13 @@ export const listAccountRequests = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ clientEmail: z.string().optional() }))
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
-    const email = context.user.role === "admin" && data.clientEmail ? data.clientEmail : context.user.email;
+    const service = context.getServices().data;
+    const email = ["admin", "super_admin"].includes(context.user.role) && data.clientEmail ? data.clientEmail : context.user.email;
     const rows = await service.entities.AccountRequest.filter({ client_email: email });
-    const items = rows.sort((a, b) => String(b.created_date || "").localeCompare(String(a.created_date || "")));
+    // Only the accounts the desk has enabled exist for the client.
+    const items = rows
+      .filter((row) => row.client_enabled !== false)
+      .sort((a, b) => String(b.created_date || "").localeCompare(String(a.created_date || "")));
     return { items };
   });
 
@@ -34,8 +40,10 @@ export const requestAccount = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(RequestInput)
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
+    const service = context.getServices().data;
     const caller = context.user;
+    await assertAccountActive(service, caller.email);
+    if (caller.is_demo) throw new Error("This action is unavailable for demonstration accounts.");
 
     const profile = await service.entities.ClientProfile
       .filter({ user_email: caller.email }, { limit: 1 })
@@ -49,7 +57,7 @@ export const requestAccount = createServerFn({ method: "POST" })
       .filter({ client_email: caller.email }, { limit: 500 })
       .then((page) => page.items)
       .catch(() => []);
-    const held = quantitiesFromRecords(records).find((row) => row.asset === data.asset)?.quantity || 0;
+    const held = documentedHoldings(records).find((row) => row.asset === data.asset)?.quantity || 0;
 
     // Every account already asked for in this crypto, used both to offer the
     // wallets a split can come from and to continue the naming series.
@@ -57,7 +65,7 @@ export const requestAccount = createServerFn({ method: "POST" })
       .filter({ client_email: caller.email, asset: data.asset }, { limit: 200 })
       .then((page) => page.items)
       .catch(() => []);
-    const accounts = assetRequests.filter((row) => row.status === "active");
+    const accounts = assetRequests.filter((row) => !row.is_demo && row.status === "active" && row.client_enabled !== false);
 
     // Splits already taken out of the main wallet leave the rest of the balance
     // there, so only what is still on it can be split again.
@@ -175,30 +183,59 @@ export const requestWithdraw = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
+    const service = context.getServices().data;
     const caller = context.user;
+    await assertAccountActive(service, caller.email);
+    if (caller.is_demo) throw new Error("This action is unavailable for demonstration accounts.");
 
     let account;
     if (data.requestId) {
       account = await service.entities.AccountRequest.get(data.requestId).catch(() => null);
-      if (!account || account.client_email !== caller.email) throw new Error("Account not found.");
+      if (!account || account.is_demo || account.client_email !== caller.email) throw new Error("Account not found.");
       if (account.purpose === "withdraw") throw new Error("This account is already being withdrawn.");
       if (!(Number(account.amount) > 0)) throw new Error("This account holds no balance to withdraw.");
     } else {
       if (!data.asset || !(Number(data.amount) > 0)) throw new Error("This account holds no balance to withdraw.");
+
+      // The whole balance is what the desk can see on the file, not the quantity
+      // the caller sent: splits and withdrawals already taken out of the main
+      // wallet leave the rest of it there.
+      const [records, assetRequests] = await Promise.all([
+        service.entities.CryptoRecord
+          .filter({ client_email: caller.email }, { limit: 500 })
+          .then((page) => page.items)
+          .catch(() => []),
+        service.entities.AccountRequest
+          .filter({ client_email: caller.email, asset: data.asset }, { limit: 200 })
+          .then((page) => page.items)
+          .catch(() => []),
+      ]);
+      const held = documentedHoldings(records).find((row) => row.asset === data.asset)?.quantity || 0;
+      const committed = assetRequests
+        .filter(
+          (row) =>
+            row.status !== "declined" &&
+            (row.purpose === "split" || row.purpose === "withdraw") &&
+            (!row.source_account || row.source_account === "Main account"),
+        )
+        .reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+      const available = Math.max(0, held - committed);
+      if (!(available > 0)) throw new Error("This account holds no balance to withdraw.");
+      if (Number(data.amount) > available + 1e-9) throw new Error("The amount is more than the available balance.");
+
       account = {
         client_email: caller.email,
         client_name: caller.full_name || caller.email,
         label: data.accountLabel || "Main account",
         asset: data.asset,
-        amount: Number(data.amount),
+        amount: available,
         currency: "USD",
         account_status: "suspended",
       };
     }
 
     const destination = await service.entities.LinkedAccount.get(data.destinationId).catch(() => null);
-    if (!destination || destination.client_email !== caller.email || destination.kind !== "wallet") {
+    if (!destination || destination.is_demo || destination.client_email !== caller.email || destination.kind !== "wallet") {
       throw new Error("Choose one of your linked crypto accounts.");
     }
 
@@ -246,18 +283,20 @@ export const requestDeposit = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
+    const service = context.getServices().data;
     const caller = context.user;
+    await assertAccountActive(service, caller.email);
+    if (caller.is_demo) throw new Error("This action is unavailable for demonstration accounts.");
 
     const source = await service.entities.LinkedAccount.get(data.sourceId).catch(() => null);
-    if (!source || source.client_email !== caller.email || source.kind !== "wallet") {
+    if (!source || source.is_demo || source.client_email !== caller.email || source.kind !== "wallet") {
       throw new Error("Choose one of your linked crypto accounts.");
     }
     if (String(source.asset || "").toUpperCase() !== data.asset) {
       throw new Error("That wallet does not hold this crypto.");
     }
 
-    const amount = Number(source.confirmed_balance ?? source.balance ?? 0) || 0;
+    const amount = Number(source.confirmed_balance ?? 0) || 0;
     if (!(amount > 0)) throw new Error("That wallet holds no balance to deposit.");
 
     const sourceLabel = [source.institution, source.asset].filter(Boolean).join(" · ");
@@ -288,4 +327,87 @@ export const requestDeposit = createServerFn({ method: "POST" })
     }).catch(() => null);
 
     return record;
+  });
+
+// This review tracks correspondence about an external account. It does not
+// reserve funds, use the research ledger, or submit a provider transaction.
+export const requestWithdrawalReview = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ accountId: z.string().min(1).max(150) }))
+  .handler(async ({ data, context }) => {
+    const db = context.getServices().data;
+    const caller = context.user;
+    await assertAccountActive(db, caller.email);
+    if (caller.role !== "client" || caller.is_demo) {
+      throw Object.assign(new Error("Client access required"), { status: 403 });
+    }
+
+    const accountRef = adminDb.collection("linkedAccounts").doc(data.accountId);
+    const requests = adminDb.collection("accountRequests");
+    const pending = requests.where("client_email", "==", caller.email)
+      .where("source_account_id", "==", data.accountId)
+      .where("purpose", "==", "withdraw_review")
+      .where("status", "==", "pending").limit(1);
+
+    return adminDb.runTransaction(async (transaction) => {
+      const [account, existing] = await Promise.all([transaction.get(accountRef), transaction.get(pending)]);
+      const source = account.data();
+      if (!source || source.client_email !== caller.email || source.status !== "linked" || source.is_demo) {
+        throw Object.assign(new Error("Choose an active linked account"), { status: 404 });
+      }
+      if (!existing.empty) return { id: existing.docs[0].id };
+      const ref = requests.doc();
+      const now = new Date().toISOString();
+      transaction.create(ref, {
+        client_email: caller.email,
+        client_name: caller.full_name || caller.email,
+        source_account_id: account.id,
+        label: source.institution || "Linked account",
+        reference: `WR-${randomUUID().slice(0, 8).toUpperCase()}`,
+        purpose: "withdraw_review",
+        status: "pending",
+        created_date: now,
+        updated_date: now,
+      });
+      return { id: ref.id };
+    });
+  });
+
+export const rejectWithdrawalReview = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(150), comment: z.string().trim().min(1).max(1000) }))
+  .handler(async ({ data, context }) => {
+    const services = context.getServices();
+    const actor = await resolveActor(services, context.user);
+    assertAdmin(actor);
+    const ref = adminDb.collection("accountRequests").doc(data.id);
+    const request = await adminDb.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      const row = snapshot.data();
+      if (!row || row.is_demo || (row.purpose !== "withdraw_review" && row.purpose !== "withdraw")) {
+        throw Object.assign(new Error("Withdrawal request not found"), { status: 404 });
+      }
+      if (row.status === "declined" && row.rejection_comment === data.comment) return null;
+      if (!["pending", "requested"].includes(row.status)) {
+        throw Object.assign(new Error("This request is no longer pending"), { status: 409 });
+      }
+      const now = new Date().toISOString();
+      transaction.update(ref, {
+        status: "declined",
+        rejection_comment: data.comment,
+        reviewed_by: actor.email,
+        reviewed_at: now,
+        updated_date: now,
+      });
+      return row;
+    });
+    if (request) await writeAudit(services.data, actor, {
+      action: "account.withdrawal_rejected",
+      entity_type: "AccountRequest",
+      entity_id: data.id,
+      client_email: request.client_email,
+      reason: data.comment,
+      client_visible: false,
+    });
+    return { ok: true };
   });

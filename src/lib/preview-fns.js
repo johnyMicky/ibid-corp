@@ -1,6 +1,9 @@
+import { illustrativeScenarios } from "@/lib/illustrative-scenarios";
 import { createServerFn } from "@tanstack/react-start";
 import { requireUser } from "@/lib/auth-middleware";
-import { assertStaff, normalizeEmail, resolveActor, sortNewest } from "@/lib/dash-authz";
+import { z } from "zod";
+import { assertClientAccess, assertStaff, clientResearchRecord, normalizeEmail, resolveActor, sortNewest } from "@/lib/dash-authz";
+import { buildClientBalances } from "@/lib/client-balances.server";
 
 // Staff notes never reach a client session, so they are dropped from the preview too.
 const withoutStaffNotes = (record) => {
@@ -8,29 +11,26 @@ const withoutStaffNotes = (record) => {
   return rest;
 };
 
-/**
- * The client portal exactly as the demonstration client sees it. Read-only:
- * nothing here writes, and only the demo client's own records are read.
- */
+/** Read-only portal of the explicitly selected, authorized client. */
 export const getClientPreview = createServerFn({ method: "GET" })
   .middleware([requireUser])
-  .handler(async ({ context }) => {
-    const base44 = context.getBase44();
-    const db = base44.asServiceRole;
-    const actor = await resolveActor(base44, context.user);
+  .validator(z.object({ clientId: z.string().min(1).max(100).optional() }))
+  .handler(async ({ data, context }) => {
+    const services = context.getServices();
+    const db = services.data;
+    const actor = await resolveActor(services, context.user);
     assertStaff(actor);
 
-    const demoRows = await db.entities.ClientProfile.filter({ is_demo: true });
-    let profile = demoRows.find((row) => (row.role || "client") === "client") || null;
-    if (!profile) {
-      const clients = await db.entities.ClientProfile.filter({ role: "client" });
-      profile = clients[0] || null;
-    }
-    if (!profile) return null;
-
+    if (!data.clientId) return null;
+    const profile = await db.entities.ClientProfile.get(data.clientId).catch((error) => {
+      if (error.status === 404) return null;
+      throw error;
+    });
+    if (!profile || (profile.role || "client") !== "client") return null;
     const email = normalizeEmail(profile.user_email);
-    const [cases, documents, crypto, addresses, wallets, messages, notifications, logs, linked] = await Promise.all([
-      db.entities.Case.filter({ client_email: email }),
+    await assertClientAccess(db, actor, email);
+    const cases = await db.entities.Case.filter({ client_email: email });
+    const [documents, crypto, addresses, wallets, messages, notifications, logs, linked, accountRequests, bankRequests] = await Promise.all([
       db.entities.DocumentRecord.filter({ client_email: email }),
       db.entities.CryptoRecord.filter({ client_email: email }),
       db.entities.CryptoAddress.filter({ client_email: email }),
@@ -39,6 +39,8 @@ export const getClientPreview = createServerFn({ method: "GET" })
       db.entities.Notification.filter({ user_email: email }),
       db.entities.AuditLog.filter({ client_email: email, client_visible: true }),
       db.entities.LinkedAccount.filter({ client_email: email }),
+      db.entities.AccountRequest.filter({ client_email: email, client_enabled: { $ne: false } }),
+      db.entities.BankAccountRequest.filter({ client_email: email }),
     ]);
 
     const inbox = sortNewest(notifications);
@@ -76,8 +78,12 @@ export const getClientPreview = createServerFn({ method: "GET" })
       viewerIsAdmin: actor.isAdmin,
       cases: orderedCases.map(withoutStaffNotes),
       documents: sortNewest(documents),
-      crypto: sortNewest(crypto),
-      addresses: sortNewest(addresses),
+      crypto: sortNewest(crypto.filter((record) => record.case_id !== "demo-wallet")).map(clientResearchRecord),
+      scenarios: illustrativeScenarios(crypto, email),
+      balances: await buildClientBalances(crypto, profile.preferred_currency || "USD"),
+      accountRequests: sortNewest(accountRequests),
+      bankRequests: sortNewest(bankRequests),
+      addresses: sortNewest(addresses.filter((row) => !row.is_demo)),
       // The client only ever sees wallets whose ownership has been confirmed.
       wallets: sortNewest(liveWallets.filter((row) => row.ownership_status === "verified")),
       pendingWallets: liveWallets.filter((row) => row.ownership_status !== "verified").length,
@@ -92,4 +98,17 @@ export const getClientPreview = createServerFn({ method: "GET" })
         messages: messages.length,
       },
     };
+  });
+
+export const listPreviewClients = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({}))
+  .handler(async ({ context }) => {
+    const services = context.getServices();
+    const db = services.data;
+    const actor = await resolveActor(services, context.user);
+    assertStaff(actor);
+    const scope = actor.isAdmin ? {} : { assigned_agent_email: actor.email };
+    const page = await db.entities.ClientProfile.filter({ role: "client", ...scope }, { sort: "full_name", limit: 100 });
+    return page.items.map((profile) => ({ id: profile.id, name: profile.full_name || profile.user_email, email: profile.user_email }));
   });

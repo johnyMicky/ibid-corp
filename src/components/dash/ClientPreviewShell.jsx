@@ -1,29 +1,31 @@
 import { useEffect, useState } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Menu, Moon, Sun, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LANGUAGES, useI18n } from "@/lib/i18n";
 import { BrandLockup } from "@/components/site/BrandLockup";
 import { CLIENT_NAV } from "./nav";
+import ClientPreviewSelector from "@/components/dash/ClientPreviewSelector";
 
 /**
  * The client portal chrome exactly as a signed-in client sees it, with the menu
- * shown but inert: a staff member is looking, not acting.
+ * shown in read-only mode for staff.
  */
 const THEME_KEY = "ibid-corp.portal-theme";
 
-// Sections that have their own page inside the preview. Everything else stays
-// inert: it only opens in the client's own account.
+// Sections with dedicated snapshot views.
 const PREVIEW_LINKS = {
   "/portal": "/client-preview",
   "/portal/accounts": "/client-preview/accounts",
   "/portal/exchange": "/client-preview/exchange",
   "/portal/exchange-fiat": "/client-preview/exchange-fiat",
   "/portal/linked": "/client-preview/linked",
+  "/portal/transfers": "/client-preview/transfers",
 };
 
 export function ClientPreviewShell({ profile, children }) {
   const { t, language, setLanguage } = useI18n();
+  const { clientId } = useSearch({ strict: false });
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dark, setDark] = useState(false);
@@ -87,14 +89,13 @@ export function ClientPreviewShell({ profile, children }) {
           {CLIENT_NAV.map((item) => {
             const Icon = item.icon;
             const target = PREVIEW_LINKS[item.to];
-            const active = target ? pathname === target : item.to === "/portal" && pathname === "/client-preview";
+            const section = item.to.split("/").at(-1);
+            const active = pathname === (target || `/client-preview/${section}`);
             const className = cn(
               "relative mb-0.5 flex items-center gap-2.5 rounded-[3px] px-2.5 py-2 text-[12px]",
               active
                 ? "bg-white/10 text-white"
-                : target
-                  ? "text-white/55 transition hover:bg-white/5 hover:text-white"
-                  : "cursor-default text-white/35",
+                : "text-white/70 transition hover:bg-white/5 hover:text-white",
               collapsed && "lg:justify-center",
             );
             const inner = (
@@ -106,15 +107,16 @@ export function ClientPreviewShell({ profile, children }) {
             );
             if (target) {
               return (
-                <Link key={item.to} to={target} className={className}>
+                <Link key={item.to} to={target} search={{ clientId: clientId || profile?.id }} className={className} onClick={() => setMobileOpen(false)}>
                   {inner}
                 </Link>
               );
             }
             return (
-              <div key={item.to} title={t("pv.navNote")} aria-disabled="true" className={className}>
+              <Link key={item.to} to="/client-preview/$section" params={{ section }}
+                search={{ clientId: clientId || profile?.id }} className={className} onClick={() => setMobileOpen(false)}>
                 {inner}
-              </div>
+              </Link>
             );
           })}
         </nav>
@@ -130,7 +132,8 @@ export function ClientPreviewShell({ profile, children }) {
             {!collapsed && t("dash.collapse")}
           </button>
           <Link
-            to="/admin"
+            to={profile?.id ? "/admin/clients/$clientId" : "/admin/clients"}
+            params={profile?.id ? { clientId: profile.id } : undefined}
             className={cn(
               "flex items-center gap-2 rounded-[3px] px-2.5 py-2 text-[11.5px] text-white/50 transition hover:bg-white/5 hover:text-white",
               collapsed && "lg:justify-center",
@@ -210,6 +213,10 @@ export function ClientPreviewShell({ profile, children }) {
               <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {t("pv.banner", { name: profile?.full_name || "—" })}
             </p>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <ClientPreviewSelector />
+              {profile?.id && <Link to="/admin/clients/$clientId" params={{ clientId: profile.id }} className="text-xs font-medium text-dash-red hover:underline">{t("pv.openClient")}</Link>}
+            </div>
             {children}
           </div>
         </main>

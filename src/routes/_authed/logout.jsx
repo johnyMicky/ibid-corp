@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { base44 } from "@/api/base44Client";
+import { applicationClient } from "@/api/applicationClient";
 
 export const Route = createFileRoute("/_authed/logout")({
   head: () => ({ meta: [{ title: "Signing out — IBID-CORP" }] }),
@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_authed/logout")({
 
 function LogoutPage() {
   useEffect(() => {
-    base44.auth.logout(window.location.origin);
+    applicationClient.auth.logout(window.location.origin);
   }, []);
 
   return (

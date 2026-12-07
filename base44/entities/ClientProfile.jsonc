@@ -7,6 +7,10 @@
       "type": "string",
       "description": "Email of the account this profile belongs to"
     },
+    "username": {
+      "type": "string",
+      "description": "Unique handle shown in user management. Sign-in itself uses the email address."
+    },
     "full_name": {
       "type": "string",
       "description": "Name used in the portal and in correspondence"
@@ -41,9 +45,139 @@
       ],
       "default": "active"
     },
+    "archived": {
+      "type": "boolean",
+      "description": "Set when an administrator deletes the account from user management: the profile leaves the lists and the account is suspended.",
+      "default": false
+    },
+    "case_status": {
+      "type": "string",
+      "description": "Stage of the client's matter as shown on the client file. A reporting label only: portal access is governed by the account state.",
+      "enum": [
+        "under_research",
+        "under_investigation",
+        "suspended",
+        "frozen",
+        "solved"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "yellow",
+        "red",
+        "green"
+      ],
+      "default": "under_research"
+    },
+    "client_status": {
+      "type": "string",
+      "description": "Contact status of the client in the desk's follow-up list: call attempts in order, interest level and outcome. Every client starts at new. A screenshot-backed outcome sits in checking until an administrator confirms it.",
+      "enum": [
+        "new",
+        "vm1",
+        "vm2",
+        "vm3",
+        "na1",
+        "na2",
+        "na3",
+        "interested",
+        "call_back",
+        "working",
+        "ftd",
+        "hp",
+        "lp",
+        "np",
+        "not_interested",
+        "hu",
+        "checking"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "blue",
+        "blue",
+        "gray",
+        "gray",
+        "gray",
+        "green",
+        "yellow",
+        "purple",
+        "green",
+        "green",
+        "yellow",
+        "red",
+        "red",
+        "gray",
+        "yellow"
+      ],
+      "default": "new"
+    },
+    "client_status_history": {
+      "type": "array",
+      "description": "Every status change, newest first: the status set, the agent's comment, the callback time for a call back, the screenshot attached to LP, HP and NP, and the administrator's confirmation of that screenshot.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "callback_at": {
+            "type": "string"
+          },
+          "evidence_uri": {
+            "type": "string",
+            "description": "Private storage URI of the screenshot showing the client's balance"
+          },
+          "evidence_name": {
+            "type": "string",
+            "description": "File name of the attached screenshot"
+          },
+          "review_status": {
+            "type": "string",
+            "description": "Whether the screenshot behind this status was confirmed",
+            "enum": [
+              "pending",
+              "confirmed",
+              "not_confirmed"
+            ],
+            "enumColors": [
+              "yellow",
+              "green",
+              "red"
+            ],
+            "default": "confirmed"
+          },
+          "previous_status": {
+            "type": "string",
+            "description": "Status the file carried before this change, restored when it is not confirmed"
+          },
+          "reviewed_by": {
+            "type": "string",
+            "description": "Administrator who confirmed or turned down the status"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "description": "When the status was confirmed or turned down"
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "phone": {
       "type": "string",
       "description": "Contact telephone number"
+    },
+    "address": {
+      "type": "string",
+      "description": "Postal address of the client"
     },
     "country": {
       "type": "string",
@@ -154,16 +288,9 @@
       ]
     },
     "update": {
-      "$or": [
-        {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "delete": {
       "user_condition": {

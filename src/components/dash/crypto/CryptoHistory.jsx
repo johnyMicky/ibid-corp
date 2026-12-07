@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Search, Trash2, X } from "lucide-react";
 import { getCryptoHistory } from "@/lib/crypto-fns";
 import { useI18n } from "@/lib/i18n";
 import { RECORD_TYPES, fiat, tokenAmount } from "@/lib/crypto-assets";
@@ -12,7 +12,7 @@ import { RecordTypeLabel, VerificationBadge } from "./badges";
 
 const EMPTY = { asset: "", type: "", from: "", to: "", search: "" };
 
-export function CryptoHistory({ scope = "client", clientEmail, caseId, pageSize = 10, onCorrect }) {
+export function CryptoHistory({ scope = "client", clientEmail, caseId, pageSize = 10, onCorrect, onEditAmounts, onDeleteRecord, superseded }) {
   const { t } = useI18n();
   const fetchHistory = useServerFn(getCryptoHistory);
   const [filters, setFilters] = useState(EMPTY);
@@ -112,6 +112,7 @@ export function CryptoHistory({ scope = "client", clientEmail, caseId, pageSize 
                     t("cr.type"),
                     t("cr.description"),
                     t("cr.verification"),
+                    ...((onEditAmounts || onDeleteRecord) ? [t("dash.actions")] : []),
                   ].map((header) => (
                     <th
                       key={header}
@@ -158,6 +159,28 @@ export function CryptoHistory({ scope = "client", clientEmail, caseId, pageSize 
                       <td className="px-3 py-2.5">
                         <VerificationBadge value={record.verification_status} />
                       </td>
+                      {(onEditAmounts || onDeleteRecord) && (
+                        <td className="whitespace-nowrap px-3 py-2.5">
+                          {!superseded?.has(record.id) && (
+                            <div className="flex gap-2">
+                              {onEditAmounts && (
+                                <button type="button" className="rounded border border-dash-line p-1.5"
+                                  title={t("cr.editRecord")} aria-label={t("cr.editRecord")}
+                                  onClick={(event) => { event.stopPropagation(); onEditAmounts(record); }}>
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                              {onDeleteRecord && (
+                                <button type="button" className="rounded border border-dash-line p-1.5 text-dash-red"
+                                  title={t("dash.delete")} aria-label={t("dash.delete")}
+                                  onClick={(event) => { event.stopPropagation(); onDeleteRecord(record); }}>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -198,8 +221,9 @@ export function CryptoHistory({ scope = "client", clientEmail, caseId, pageSize 
         open={!!selected}
         onOpenChange={(next) => !next && setSelected(null)}
         showInternal={showInternal}
+        canPublishScenario={data?.viewerIsAdmin && !superseded?.has(selected?.id)}
         onCorrect={
-          onCorrect
+          onCorrect && !superseded?.has(selected?.id)
             ? (record) => {
                 setSelected(null);
                 onCorrect(record);

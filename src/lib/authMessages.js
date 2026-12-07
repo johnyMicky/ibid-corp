@@ -4,7 +4,12 @@ export function translateAuthError(error, t) {
   const message = error?.message || "";
   const normalized = message.toLowerCase();
 
+  if (["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(error?.code)) {
+    return t("auth.invalidCredentials");
+  }
+
   if (
+    normalized.includes("invalid username or password") ||
     normalized.includes("invalid login") ||
     normalized.includes("invalid credentials") ||
     normalized.includes("incorrect password") ||

@@ -22,7 +22,10 @@ export function DemoWalletPanel({ balances = [], rates, currency = "USD", onAdju
   const { t } = useI18n();
   const [draft, setDraft] = useState({});
 
-  const { rows, total } = buildAssetRows(balances, rates, currency);
+  const { rows: cryptoRows, total } = buildAssetRows(balances, rates, currency);
+  const fiatRows = balances.filter((row) => ["USD", "EUR", "GBP"].includes(row.asset))
+    .map((row) => ({ ...row, code: row.asset, name: row.asset, isFiat: true }));
+  const rows = [...cryptoRows, ...fiatRows];
 
   useEffect(() => {
     const next = {};
@@ -62,7 +65,7 @@ export function DemoWalletPanel({ balances = [], rates, currency = "USD", onAdju
           const entry = draft[row.code] || { action: "add", mode: "qty", amount: "", description: "" };
           const quote = quoteFor(row.code);
           const price = Number(quote?.usd) || 0;
-          const priceReady = price > 0;
+          const priceReady = row.isFiat || price > 0;
           const decimals = decimalsFor(row.code);
           const derivedQuantity = entry.mode === "qty" ? Number(entry.amount) || 0 : quantityFromUsd(entry.amount, price, row.code) ?? 0;
           const derivedUsd = entry.mode === "qty" ? usdFromQuantity(entry.amount, price) : Number(entry.amount) || 0;
@@ -85,12 +88,12 @@ export function DemoWalletPanel({ balances = [], rates, currency = "USD", onAdju
                 </p>
                 <p className="flex justify-between gap-2">
                   <span className="text-navy/45">{t("cr.value")}</span>
-                  <span className="tabular-nums font-medium text-navy">{fiat(row.value, currency)}</span>
+                  <span className="tabular-nums font-medium text-navy">{row.isFiat ? fiat(row.quantity, row.code) : fiat(row.value, currency)}</span>
                 </p>
-                <p className="flex justify-between gap-2">
+                {!row.isFiat && <p className="flex justify-between gap-2">
                   <span className="text-navy/45">{t("cr.marketPrice")}</span>
                   <span className="tabular-nums text-navy/70">{priceReady ? fiat(price, "USD") : "—"}</span>
-                </p>
+                </p>}
                 <p className="text-[9px] text-navy/35">
                   {quote?.lastUpdated ? formatDateTime(quote.lastUpdated) : ""}
                 </p>
@@ -105,7 +108,7 @@ export function DemoWalletPanel({ balances = [], rates, currency = "USD", onAdju
                   </Select>
                 </Field>
 
-                <div className="flex gap-1.5">
+                {!row.isFiat && <div className="flex gap-1.5">
                   {[
                     { code: "qty", label: t("cr.modeQty") },
                     { code: "usd", label: t("cr.modeUsd") },
@@ -124,7 +127,7 @@ export function DemoWalletPanel({ balances = [], rates, currency = "USD", onAdju
                       {option.label}
                     </button>
                   ))}
-                </div>
+                </div>}
 
                 <Field label={entry.mode === "qty" ? t("cr.quantity") : t("cr.usdValue")}>
                   <Input
@@ -137,7 +140,7 @@ export function DemoWalletPanel({ balances = [], rates, currency = "USD", onAdju
                   />
                 </Field>
 
-                <div className="rounded-[3px] border border-dash-red/30 bg-dash-red/[0.03] px-2.5 py-2">
+                {!row.isFiat && <div className="rounded-[3px] border border-dash-red/30 bg-dash-red/[0.03] px-2.5 py-2">
                   <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-navy/40">
                     {entry.mode === "qty" ? t("cr.usdValue") : t("cr.quantity")}
                   </p>
@@ -148,7 +151,7 @@ export function DemoWalletPanel({ balances = [], rates, currency = "USD", onAdju
                         ? fiat(derivedUsd ?? 0, "USD")
                         : `${tokenAmount(derivedQuantity, decimals)} ${row.code}`}
                   </p>
-                </div>
+                </div>}
 
                 <Field label={t("cr.description")}>
                   <Input
@@ -157,9 +160,14 @@ export function DemoWalletPanel({ balances = [], rates, currency = "USD", onAdju
                   />
                 </Field>
 
+                <Field label={t("cr.internal")}>
+                  <Input value={entry.internalComment || ""} maxLength={2000}
+                    onChange={(event) => setField(row.code, { internalComment: event.target.value })} />
+                </Field>
+
                 <button
                   type="button"
-                  disabled={saving || !priceReady || !(amount > 0)}
+                  disabled={saving || !priceReady || !entry.amount || (entry.action !== "set" && !(amount > 0))}
                   onClick={() =>
                     onAdjust({
                       asset: row.code,
@@ -167,6 +175,7 @@ export function DemoWalletPanel({ balances = [], rates, currency = "USD", onAdju
                       mode: entry.mode,
                       amount,
                       description: entry.description,
+                      internalComment: entry.internalComment,
                     })
                   }
                   className={`${btn.primary} w-full`}

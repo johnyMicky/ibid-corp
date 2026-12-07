@@ -1,15 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { normalizeEmail, pushNotification, resolveActor, sortNewest, writeAudit } from "@/lib/dash-authz";
+import { assertActive, assertClientAccess, normalizeEmail, pushNotification, resolveActor, sortNewest, writeAudit } from "@/lib/dash-authz";
 import { NETWORKS, validateAddress } from "@/lib/crypto-assets";
 
 // Linking an exchange, bank or wallet, and the documents a client can request
 // from the records already on their file.
 
 const actorFor = async (context) => {
-  const base44 = context.getBase44();
-  return { db: base44.asServiceRole, actor: await resolveActor(base44, context.user) };
+  const services = context.getServices();
+  return { db: services.data, actor: await resolveActor(services, context.user) };
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -17,9 +17,10 @@ const fail = (message, status = 400) => Object.assign(new Error(message), { stat
 const makeRef = (prefix) =>
   `${prefix}-${Math.random().toString(36).slice(2, 7).toUpperCase()}${Date.now().toString(36).slice(-2).toUpperCase()}`;
 
-const subjectEmail = (actor, requested) => {
+const subjectEmail = async (db, actor, requested) => {
   const email = actor.isStaff ? normalizeEmail(requested || "") : normalizeEmail(actor.email);
   if (!email) throw fail("A client email is required");
+  await assertClientAccess(db, actor, email);
   return email;
 };
 
@@ -57,7 +58,7 @@ export const listLinkedAccounts = createServerFn({ method: "GET" })
   .validator(z.object({ clientEmail: z.string().optional() }))
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
-    const email = subjectEmail(actor, data.clientEmail);
+    const email = await subjectEmail(db, actor, data.clientEmail);
     const rows = await db.entities.LinkedAccount.filter({ client_email: email });
     return { items: sortNewest(rows.filter((row) => row.status !== "unlinked")) };
   });
@@ -77,7 +78,8 @@ export const linkAccount = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
-    const email = subjectEmail(actor, data.clientEmail);
+    assertActive(actor);
+    const email = await subjectEmail(db, actor, data.clientEmail);
 
     const profiles = await db.entities.ClientProfile.filter({ user_email: email });
     const profile = profiles[0] || null;
@@ -125,11 +127,10 @@ export const unlinkAccount = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
+    assertActive(actor);
     const record = await db.entities.LinkedAccount.get(data.id).catch(() => null);
     if (!record) return { ok: true };
-    if (!actor.isStaff && normalizeEmail(record.client_email) !== normalizeEmail(actor.email)) {
-      throw fail("That account is not on this file", 403);
-    }
+    await assertClientAccess(db, actor, record.client_email);
 
     const saved = await db.entities.LinkedAccount.update(data.id, { status: "unlinked" });
 
@@ -153,9 +154,7 @@ export const whitelistAccount = createServerFn({ method: "POST" })
     const { db, actor } = await actorFor(context);
     const record = await db.entities.LinkedAccount.get(data.id).catch(() => null);
     if (!record) throw fail("That account is not on this file", 404);
-    if (!actor.isStaff && normalizeEmail(record.client_email) !== normalizeEmail(actor.email)) {
-      throw fail("That account is not on this file", 403);
-    }
+    await assertClientAccess(db, actor, record.client_email);
     if (!record.whitelist_unlocked && !actor.isStaff) {
       throw fail("Your agent has not unlocked whitelisting for this account yet", 403);
     }
@@ -186,6 +185,7 @@ export const setWhitelistUnlock = createServerFn({ method: "POST" })
     if (!actor.isStaff) throw fail("Staff only", 403);
     const record = await db.entities.LinkedAccount.get(data.id).catch(() => null);
     if (!record) throw fail("Account not found", 404);
+    await assertClientAccess(db, actor, record.client_email);
 
     const saved = await db.entities.LinkedAccount.update(data.id, {
       whitelist_unlocked: data.unlocked,
@@ -209,7 +209,7 @@ export const listDocumentRequests = createServerFn({ method: "GET" })
   .validator(z.object({ clientEmail: z.string().optional() }))
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
-    const email = subjectEmail(actor, data.clientEmail);
+    const email = await subjectEmail(db, actor, data.clientEmail);
     const rows = await db.entities.DocumentRequest.filter({ client_email: email });
     return { items: sortNewest(rows) };
   });
@@ -317,7 +317,8 @@ export const requestDocument = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
-    const email = subjectEmail(actor, data.clientEmail);
+    assertActive(actor);
+    const email = await subjectEmail(db, actor, data.clientEmail);
 
     const account = await db.entities.LinkedAccount.get(data.linkedAccountId).catch(() => null);
     if (!account || account.status === "unlinked") throw fail("Linked account not found", 404);
@@ -334,8 +335,7 @@ export const requestDocument = createServerFn({ method: "POST" })
     const caseRef = sortNewest(cases)[0]?.reference || "";
     const currency = String(data.currency || account.currency || "GBP").toUpperCase().slice(0, 4);
 
-    const body =
-      data.type === "insurance_certificate"
+    const body = profile.is_demo ? "DEMONSTRATION ONLY\n\n" + (data.type === "insurance_certificate"
         ? buildInsurance({ profile, account, caseRef, amount: data.amount, currency })
         : buildSourceOfFunds({
             profile,
@@ -345,7 +345,7 @@ export const requestDocument = createServerFn({ method: "POST" })
             currency,
             crypto,
             transactions,
-          });
+          })) : "Request received. Any statement can be issued once supporting documents have been reviewed.";
 
     const saved = await db.entities.DocumentRequest.create({
       client_email: email,
@@ -363,14 +363,14 @@ export const requestDocument = createServerFn({ method: "POST" })
           ? `Insurance certificate · ${account.institution}`
           : `Source of funds · ${account.institution}`,
       body,
-      status: "issued",
+      status: profile.is_demo ? "issued" : "requested",
       requested_at: today(),
-      issued_at: new Date().toISOString(),
+      issued_at: profile.is_demo ? new Date().toISOString() : "",
       is_demo: !!profile.is_demo,
     });
 
     await writeAudit(db, actor, {
-      action: "document_request.issued",
+      action: "document_request.created",
       entity_type: "DocumentRequest",
       entity_id: saved.id,
       detail: `${saved.title} · ${formatMoney(data.amount, currency)}`,
@@ -380,7 +380,7 @@ export const requestDocument = createServerFn({ method: "POST" })
 
     await pushNotification(db, email, {
       title: saved.title,
-      body: `Document ${saved.reference} is ready in your documents.`,
+      body: `Document request ${saved.reference} was recorded.`,
       type: "document",
       link: "/portal/documents",
       is_demo: !!profile.is_demo,
@@ -401,6 +401,7 @@ export const linkColdWallet = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { db, actor } = await actorFor(context);
+    assertActive(actor);
     if (actor.isStaff) throw fail("Only the client can submit their own wallet", 403);
 
     const network = NETWORKS[data.network];

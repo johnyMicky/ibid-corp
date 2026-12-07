@@ -1,6 +1,8 @@
+import { verifyUpload } from "./files.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { assertAccountActive } from "@/lib/dash-authz";
 
 const newReference = () => `BR-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -10,8 +12,8 @@ export const listBankRequests = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ clientEmail: z.string().optional() }))
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
-    const admin = context.user.role === "admin";
+    const service = context.getServices().data;
+    const admin = ["admin", "super_admin"].includes(context.user.role);
     const query = admin
       ? data.clientEmail
         ? { client_email: data.clientEmail }
@@ -47,14 +49,17 @@ export const requestBankAccount = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
+    const service = context.getServices().data;
     const caller = context.user;
+    if (caller.is_demo) throw new Error("Bank applications are unavailable in demonstration mode");
+    await assertAccountActive(service, caller.email);
 
     const profile = await service.entities.ClientProfile
       .filter({ user_email: caller.email }, { limit: 1 })
       .then((page) => page.items[0] || null)
       .catch(() => null);
 
+    await Promise.all([verifyUpload(context.user.id, data.documentUri), verifyUpload(context.user.id, data.fundsUri)]);
     const record = await service.entities.BankAccountRequest.create({
       client_email: caller.email,
       client_name: profile?.full_name || caller.full_name || caller.email,
@@ -117,13 +122,15 @@ export const reviewBankRequest = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    if (context.user.role !== "admin") {
+    if (!["admin", "super_admin"].includes(context.user.role)) {
       throw Object.assign(new Error("Forbidden"), { status: 403 });
     }
 
-    const service = context.getBase44().asServiceRole;
+    const service = context.getServices().data;
     const { id, ...patch } = data;
 
+    const existing = await service.entities.BankAccountRequest.get(id);
+    if (!existing || existing.is_demo) throw Object.assign(new Error("Bank application not found"), { status: 404 });
     const record = await service.entities.BankAccountRequest.update(id, {
       status: patch.status,
       bank_name: patch.bankName || "",

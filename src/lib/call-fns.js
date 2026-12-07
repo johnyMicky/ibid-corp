@@ -30,11 +30,12 @@ export const requestAgentCall = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(RequestInput)
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
+    const service = context.getServices().data;
     const record = await service.entities.Case.get(data.case_id);
 
+    if (!record) throw Object.assign(new Error("Case not found"), { status: 404 });
     const caller = context.user;
-    const isStaff = caller.role === "admin";
+    const isStaff = ["admin", "super_admin"].includes(caller.role);
     if (!isStaff && record.client_email !== caller.email) {
       throw Object.assign(new Error("Forbidden"), { status: 403 });
     }

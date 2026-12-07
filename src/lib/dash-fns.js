@@ -1,3 +1,5 @@
+import { illustrativeScenarios } from "@/lib/illustrative-scenarios";
+import { verifyUpload } from "./files.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
@@ -20,8 +22,8 @@ import {
 // query itself. The browser never queries these entities directly.
 
 const actorFor = async (context) => {
-  const base44 = context.getBase44();
-  return { base44, db: base44.asServiceRole, actor: await resolveActor(base44, context.user) };
+  const services = context.getServices();
+  return { services, db: services.data, actor: await resolveActor(services, context.user) };
 };
 
 const scopedCases = (db, actor) => db.entities.Case.filter(caseFilterFor(actor));
@@ -145,12 +147,13 @@ export const getCase = createServerFn({ method: "GET" })
     const record = await loadCase(db, actor, data.id);
     if (!record) return null;
 
-    const [findings, transactions, documents, messages, activity] = await Promise.all([
+    const [findings, transactions, documents, messages, activity, crypto] = await Promise.all([
       db.entities.ResearchFinding.filter({ case_id: record.id }),
       db.entities.TransactionRecord.filter({ case_id: record.id }),
       db.entities.DocumentRecord.filter({ case_id: record.id }),
       db.entities.Message.filter({ case_id: record.id }),
       db.entities.AuditLog.filter({ case_id: record.id }),
+      db.entities.CryptoRecord.filter({ case_id: record.id }),
     ]);
 
     return {
@@ -159,6 +162,7 @@ export const getCase = createServerFn({ method: "GET" })
         ? sortNewest(findings)
         : sortNewest(findings.filter((item) => item.client_visible !== false)),
       transactions: sortNewest(transactions),
+      scenarios: illustrativeScenarios(crypto, record.client_email),
       documents: sortNewest(documents),
       messages: sortNewest(messages).reverse(),
       activity: actor.isStaff
@@ -219,6 +223,7 @@ export const addDocument = createServerFn({ method: "POST" })
     const record = await loadCase(db, actor, data.caseId);
     if (!record) throw Object.assign(new Error("Case not found"), { status: 404 });
 
+    if (data.file_uri) await verifyUpload(context.user.id, data.file_uri);
     const created = await db.entities.DocumentRecord.create({
       case_id: record.id,
       case_reference: record.reference,
@@ -322,6 +327,7 @@ export const sendMessage = createServerFn({ method: "POST" })
     const record = await loadCase(db, actor, data.caseId);
     if (!record) throw Object.assign(new Error("Case not found"), { status: 404 });
 
+    if (data.attachment_uri) await verifyUpload(context.user.id, data.attachment_uri);
     const created = await db.entities.Message.create({
       case_id: record.id,
       case_reference: record.reference,
@@ -425,7 +431,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const { base44, db, actor } = await actorFor(context);
+    const { services, db, actor } = await actorFor(context);
     const payload = {
       user_email: actor.email,
       full_name: data.full_name,
@@ -436,7 +442,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       ? await db.entities.ClientProfile.update(actor.profile.id, payload)
       : await db.entities.ClientProfile.create({ ...payload, role: actor.role, status: "active" });
 
-    await base44.auth.updateMe({ full_name: data.full_name }).catch(() => null);
+    await services.auth.updateMe({ full_name: data.full_name }).catch(() => null);
     await writeAudit(db, actor, {
       action: "profile.updated",
       entity_type: "ClientProfile",
@@ -452,14 +458,14 @@ export const getPublicContent = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     // Never fatal: the public site falls back to its own copy.
     try {
-      const base44 = context.getBase44();
-      const db = base44.asServiceRole;
+      const services = context.getServices();
+      const db = services.data;
 
       // Drafts are only ever returned to an administrator previewing the site.
       let preview = false;
       if (data?.preview) {
         try {
-          const actor = await resolveActor(base44, context.user);
+          const actor = await resolveActor(services, await services.auth.me());
           preview = !!actor?.isAdmin;
         } catch {
           preview = false;
@@ -467,14 +473,15 @@ export const getPublicContent = createServerFn({ method: "GET" })
       }
 
       const rows = await db.entities.CmsEntry.filter(preview ? {} : { status: "published" });
-      const content = {};
+      const content = Object.create(null);
       for (const row of rows) {
-        content[row.key] = content[row.key] || {};
-        content[row.key][row.locale] = preview
-          ? row.value || row.published_value || ""
-          : row.published_value || row.value || "";
+        if (!["en", "fr", "de"].includes(row.locale) || typeof row.key !== "string") continue;
+        const localeValues = content[row.key] ??= {};
+        localeValues[row.locale] = preview
+          ? row.value ?? row.published_value ?? ""
+          : row.published_value ?? "";
       }
-      return content;
+      return Object.fromEntries(Object.entries(content));
     } catch {
       return {};
     }

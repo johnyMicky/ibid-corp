@@ -1,6 +1,7 @@
 // Shared cryptocurrency vocabulary, address validation and valuation maths.
 // Pure functions only: used by the browser components and by the server code,
 // so the displayed total and the stored total can never drift apart.
+import { CRYPTO_BY_CODE, cryptoDecimals } from "./crypto-catalog.js";
 
 export const ASSET_META = {
   BTC: { code: "BTC", name: "Bitcoin", glyph: "₿", color: "#F7931A", decimals: 8, networks: ["bitcoin"] },
@@ -47,19 +48,35 @@ export const NETWORKS = {
   },
 };
 
-export const RECORD_TYPES = ["deposit", "withdrawal", "transfer", "adjustment", "correction", "research"];
+export const RECORD_TYPES = [
+  "deposit",
+  "withdrawal",
+  "trading",
+  "transfer",
+  "adjustment",
+  "correction",
+  "research",
+  "deposit_withdrawal",
+];
+
+// The three entry kinds the desk records from the client file.
+export const FORM_RECORD_TYPES = ["research", "trading", "deposit_withdrawal"];
 
 // A withdrawal and a deduction reduce the holding; everything else adds to it.
 export const RECORD_SIGN = {
   deposit: 1,
   withdrawal: -1,
+  trading: 1,
   transfer: 1,
   adjustment: 1,
   correction: 1,
   research: 1,
+  deposit_withdrawal: 1,
 };
 
-export const assetMeta = (code) => ASSET_META[code] || ASSET_META.BTC;
+// Any coin from the wider catalog keeps its own mark; only an unknown code falls back.
+export const assetMeta = (code) =>
+  ASSET_META[code] || CRYPTO_BY_CODE[String(code || "").toUpperCase()] || ASSET_META.BTC;
 
 export const networksForAsset = (asset) => {
   const meta = ASSET_META[asset];
@@ -149,6 +166,15 @@ export function quantitiesFromRecords(records = []) {
   }));
 }
 
+export function documentedHoldings(records) {
+  const superseded = new Set(records.map((record) => record.supersedes).filter(Boolean));
+  return quantitiesFromRecords(records.filter((record) =>
+    !record.is_demo && record.case_id !== "demo-wallet" && !superseded.has(record.id)
+    && ["verified", "confirmed_recovery"].includes(record.verification_status)
+    && String(record.evidence_source || "").trim() && Boolean(record.evidence_uri),
+  ));
+}
+
 export const recordValue = (record, currency = "USD") => {
   const key = `original_${String(currency).toLowerCase()}`;
   return Number(record?.[key]) || 0;
@@ -163,7 +189,7 @@ export const round = (value, decimals = 8) => {
   return Math.round(number * factor) / factor;
 };
 
-export const decimalsFor = (asset) => (asset === "USDT" ? 2 : 8);
+export const decimalsFor = (asset) => ASSET_META[asset]?.decimals ?? cryptoDecimals(asset);
 
 // Only digits and one decimal separator: a negative amount can never be typed.
 export const sanitizeAmount = (raw) => {

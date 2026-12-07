@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { applicationClient } from "@/api/applicationClient";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthError, SubmitButton } from "@/components/auth/parts";
 import { PasswordInput } from "@/components/auth/PasswordInput";
@@ -12,7 +12,7 @@ import { useI18n } from "@/lib/i18n";
 export function ResetPasswordPage() {
   const { t } = useI18n();
   // Read raw: the router's search parser would turn an all-digit token into a number.
-  const token = new URLSearchParams(window.location.search).get("token");
+  const token = new URLSearchParams(window.location.search).get("oobCode");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
@@ -31,7 +31,7 @@ export function ResetPasswordPage() {
     }
     setBusy(true);
     try {
-      await base44.auth.resetPassword({ resetToken: token, newPassword: password });
+      await applicationClient.auth.resetPassword({ resetToken: token, newPassword: password });
       window.location.href = "/login";
     } catch (err) {
       setError(err.message || t("auth.genericError"));

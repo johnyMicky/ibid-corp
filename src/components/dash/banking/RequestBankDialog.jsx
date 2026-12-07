@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { base44 } from "@/api/base44Client";
+import { applicationClient } from "@/api/applicationClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useI18n } from "@/lib/i18n";
 import { requestBankAccount } from "@/lib/bank-fns";
@@ -117,8 +117,8 @@ export function RequestBankDialog({ readOnly = false }) {
     setError("");
     try {
       const [identityFile, fundsFile] = await Promise.all([
-        base44.integrations.Core.UploadPrivateFile({ file: identity }),
-        base44.integrations.Core.UploadPrivateFile({ file: funds }),
+        applicationClient.integrations.Core.UploadPrivateFile({ file: identity }),
+        applicationClient.integrations.Core.UploadPrivateFile({ file: funds }),
       ]);
       const dial = dialCodeFor(form.phoneCountry);
       await send({

@@ -8,8 +8,8 @@ import { NETWORKS, validateAddress } from "@/lib/crypto-assets";
 // ever receives their own confirmed addresses; unverified entries stay staff-side.
 
 const actorFor = async (context) => {
-  const base44 = context.getBase44();
-  return { db: base44.asServiceRole, actor: await resolveActor(base44, context.user) };
+  const services = context.getServices();
+  return { db: services.data, actor: await resolveActor(services, context.user) };
 };
 
 const today = () => new Date().toISOString().slice(0, 10);

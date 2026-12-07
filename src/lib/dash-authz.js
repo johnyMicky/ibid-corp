@@ -17,14 +17,12 @@ const forbidden = (message = "Forbidden") => {
  * that profile grants. A platform administrator without a profile is treated as
  * an administrator, never as a client.
  */
-export async function resolveActor(base44, user) {
-  const db = base44.asServiceRole;
-  const rows = await db.entities.ClientProfile.filter({ user_email: user.email });
-  const profile = rows[0] || null;
-
-  let role = profile?.role;
-  if (!role) role = user.role === "admin" ? "admin" : "client";
-  if (user.role === "admin" && !STAFF_ROLES.includes(role)) role = "admin";
+export async function resolveActor(services, user) {
+  const db = services.data;
+  const profiles = await db.entities.ClientProfile.filter({ user_email: normalizeEmail(user.email) });
+  const profile = profiles.find((item) => item.auth_uid === user.id) || profiles[0] || null;
+  const role = STAFF_ROLES.includes(user.role) ? user.role : "client";
+  const isOwner = role === "super_admin";
 
   return {
     user,
@@ -36,7 +34,19 @@ export async function resolveActor(base44, user) {
     isStaff: STAFF_ROLES.includes(role),
     isAdmin: ADMIN_ROLES.includes(role),
     isSuper: role === "super_admin",
+    isOwner,
   };
+}
+
+export async function assertClientAccess(db, actor, value) {
+  const email = normalizeEmail(value);
+  if (!email) throw forbidden();
+  if (actor.isAdmin || email === actor.email) return;
+  if (actor.role === "agent") {
+    const assignments = await db.entities.ClientProfile.filter({ user_email: email, assigned_agent_email: actor.email });
+    if (assignments.some((profile) => !profile.archived && profile.role === "client")) return;
+  }
+  throw forbidden("Client is outside your assignment");
 }
 
 export function assertStaff(actor) {
@@ -49,6 +59,18 @@ export function assertAdmin(actor) {
 
 export function assertActive(actor) {
   if (actor.status === "suspended") throw forbidden("Account suspended");
+}
+
+/**
+ * The same suspension check for a flow that only has the caller's email: it reads
+ * the profile state the desk sets, so a suspended client cannot keep submitting
+ * requests through an endpoint the UI already hides.
+ */
+export async function assertAccountActive(db, email) {
+  const rows = await db.entities.ClientProfile
+    .filter({ user_email: email })
+    .catch(() => []);
+  if (rows[0]?.status === "suspended") throw forbidden("Account suspended");
 }
 
 /** The case filter a caller is allowed to see. */
@@ -78,6 +100,14 @@ export function forClient(record) {
   return rest;
 }
 
+export function clientResearchRecord(record) {
+  const { internal_comment, trading_history, illustrative_scenario, ...visible } = record;
+  return {
+    ...visible,
+    trading_history: record.is_demo || (record.trading_history_verified && !record.trading_history_simulated) ? trading_history ?? [] : [],
+  };
+}
+
 export function visibleCase(actor, record) {
   return actor.isStaff ? record : forClient(record);
 }
@@ -95,6 +125,10 @@ export async function writeAudit(db, actor, entry) {
       client_email: entry.client_email || "",
       client_visible: entry.client_visible !== false,
       is_demo: !!entry.is_demo,
+      previous_value: entry.previous_value || "",
+      new_value: entry.new_value || "",
+      reason: entry.reason || "",
+      evidence_uri: entry.evidence_uri || "",
     });
   } catch {
     /* the audit trail must never break the operation it records */

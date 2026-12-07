@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getClientPreview } from "@/lib/preview-fns";
+import useClientPreview, { validatePreviewSearch } from "@/hooks/useClientPreview";
 import { listAccountRequests } from "@/lib/account-fns";
 import { listFiatBanks, listFiatExchangeRequests } from "@/lib/fiat-exchange-fns";
 import { getMarketRates } from "@/lib/crypto-fns";
@@ -14,6 +14,7 @@ import { FiatExchangeHistory } from "@/components/dash/exchange/FiatExchangeHist
 import { buildExchangeWallets } from "@/lib/exchange-wallets";
 
 export const Route = createFileRoute("/_authed/client-preview_/exchange-fiat")({
+  validateSearch: validatePreviewSearch,
   head: () => ({ meta: [{ title: "Client fiat exchange preview — IBID-CORP" }] }),
   component: PreviewFiatExchangePage,
 });
@@ -21,13 +22,12 @@ export const Route = createFileRoute("/_authed/client-preview_/exchange-fiat")({
 /** The client's fiat exchange page as the client sees it, opened from the staff preview. */
 function PreviewFiatExchangePage() {
   const { t } = useI18n();
-  const load = useServerFn(getClientPreview);
   const fetchRequests = useServerFn(listAccountRequests);
   const fetchBanks = useServerFn(listFiatBanks);
   const fetchExchanges = useServerFn(listFiatExchangeRequests);
   const fetchRates = useServerFn(getMarketRates);
 
-  const preview = useQuery({ queryKey: ["client-preview"], queryFn: () => load({ data: {} }) });
+  const preview = useClientPreview();
   const rates = useQuery({ queryKey: ["market-rates"], queryFn: () => fetchRates({ data: {} }) });
 
   const profile = preview.data?.profile;
