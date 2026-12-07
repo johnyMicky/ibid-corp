@@ -203,7 +203,11 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
                 <CheckCircle2 aria-hidden="true" className="h-4 w-4" />{t("submissions.sent")}
               </p>
             )}
-            {submission.isError && <p ref={feedback} tabIndex={-1} role="alert" className="text-[12px] text-red-700">{t("submissions.sendError")}</p>}
+            {submission.isError && (
+              <p ref={feedback} tabIndex={-1} role="alert" className="text-[12px] text-red-700">
+                {submission.error?.message || t("submissions.sendError")}
+              </p>
+            )}
           </div>
         </form>
       </Card>

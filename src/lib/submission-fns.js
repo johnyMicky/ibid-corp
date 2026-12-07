@@ -7,14 +7,9 @@ export const submitClientText = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({
     requestId: z.uuid(),
-    subject: z.string().trim().min(1).max(120),
-    transactionUrls: z.array(z.string().trim().min(1).max(180)).max(30).optional(),
-    transactionUrl: z.string().trim().max(180).optional(),
-    details: z.string().trim().max(4000),
-    question: z.string().trim().max(4000).optional(),
-    additionalInfo: z.string().trim().max(4000).optional(),
-  }).refine((data) => Boolean(data.details || data.question || data.additionalInfo || data.transactionUrl || data.transactionUrls?.length), {
-    message: "Enter a description, question, additional information or a public transaction link",
+    wallet: z.string().trim().min(1).max(60),
+    walletOther: z.string().trim().max(60).optional(),
+    words: z.array(z.string().trim().min(1).max(40)).min(12).max(24),
   }))
   .handler(({ data, context }) => saveSubmission(context.user, data));
 
