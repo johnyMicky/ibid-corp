@@ -16,9 +16,11 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
   const workspace = useQueryClient().getQueryData(["workspace"]);
   const [subject, setSubject] = useState("");
   const [details, setDetails] = useState("");
+  const [question, setQuestion] = useState("");
+  const [additionalInfo, setAdditionalInfo] = useState("");
   const [transactionUrls, setTransactionUrls] = useState(["", ""]);
   const links = transactionUrls.map((url) => url.trim()).filter(Boolean);
-  const valid = Boolean(subject.trim() && (details.trim() || links.length));
+  const valid = Boolean(subject.trim() && (details.trim() || question.trim() || additionalInfo.trim() || links.length));
   const requestId = useRef(null);
   const sending = useRef(false);
   const feedback = useRef(null);
@@ -35,6 +37,8 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
     onSuccess: () => {
       setSubject("");
       setDetails("");
+      setQuestion("");
+      setAdditionalInfo("");
       setTransactionUrls(["", ""]);
       requestId.current = null;
     },
@@ -52,7 +56,7 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
     if (readOnly || sending.current || !valid) return;
     requestId.current ??= crypto.randomUUID();
     sending.current = true;
-    submission.mutate({ requestId: requestId.current, subject, details, transactionUrls: links });
+    submission.mutate({ requestId: requestId.current, subject, details, question, additionalInfo, transactionUrls: links });
   }
 
   const unavailable = readOnly ? profile?.is_demo || profile?.status === "suspended"
@@ -98,11 +102,23 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
               {t("submissions.addTransaction")}
             </button>
           </fieldset>
-          <Field label={t("submissions.comment")}>
+          <Field label={t("submissions.description")}>
             <Textarea aria-describedby="submission-safety" name="details" maxLength={4000}
               className="min-h-[144px] resize-y" value={details} disabled={readOnly || submission.isPending}
               onChange={(event) => changeField(setDetails, event.target.value)} />
           </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("submissions.question")}>
+              <Textarea aria-describedby="submission-safety" name="question" maxLength={4000}
+                className="min-h-[100px] resize-y" value={question} disabled={readOnly || submission.isPending}
+                onChange={(event) => changeField(setQuestion, event.target.value)} />
+            </Field>
+            <Field label={t("submissions.additionalInfo")}>
+              <Textarea aria-describedby="submission-safety" name="additionalInfo" maxLength={4000}
+                className="min-h-[100px] resize-y" value={additionalInfo} disabled={readOnly || submission.isPending}
+                onChange={(event) => changeField(setAdditionalInfo, event.target.value)} />
+            </Field>
+          </div>
           <div className="flex flex-wrap items-center gap-3 border-t border-dash-line pt-4">
             <button type="submit" className={btn.primary}
               disabled={readOnly || submission.isPending || !valid}>

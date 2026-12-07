@@ -11,8 +11,10 @@ export const submitClientText = createServerFn({ method: "POST" })
     transactionUrls: z.array(z.string().trim().min(1).max(180)).max(30).optional(),
     transactionUrl: z.string().trim().max(180).optional(),
     details: z.string().trim().max(4000),
-  }).refine((data) => Boolean(data.details || data.transactionUrl || data.transactionUrls?.length), {
-    message: "Enter a comment or a public transaction link",
+    question: z.string().trim().max(4000).optional(),
+    additionalInfo: z.string().trim().max(4000).optional(),
+  }).refine((data) => Boolean(data.details || data.question || data.additionalInfo || data.transactionUrl || data.transactionUrls?.length), {
+    message: "Enter a description, question, additional information or a public transaction link",
   }))
   .handler(({ data, context }) => saveSubmission(context.user, data));
 

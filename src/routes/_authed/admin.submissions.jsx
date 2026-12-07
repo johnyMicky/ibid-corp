@@ -64,7 +64,16 @@ function SubmissionsInbox() {
                 </a>
               </p>
             ))}
-            <p className="whitespace-pre-wrap break-words px-5 pb-5 pl-11 text-[13px] leading-relaxed text-navy/80">{item.details}</p>
+            {[
+              ["description", item.details],
+              ["question", item.question],
+              ["additionalInfo", item.additionalInfo],
+            ].map(([key, value]) => value && (
+              <div key={key} className="px-5 pb-4 pl-11">
+                <h3 className="mb-1 text-[11px] font-semibold text-navy/65">{t(`submissions.${key}`)}</h3>
+                <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-navy/80">{value}</p>
+              </div>
+            ))}
           </details>
         ))}
         {isAdmin && (after || page?.next) && (

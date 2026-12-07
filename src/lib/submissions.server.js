@@ -10,7 +10,7 @@ import { verifyPublicTransaction } from "./public-transaction.server.js";
 const records = () => adminDb.collection("clientSubmissions");
 const PAGE_SIZE = 20;
 
-export async function saveSubmission(user, { requestId, subject, details, transactionUrl, transactionUrls }) {
+export async function saveSubmission(user, { requestId, subject, details, question, additionalInfo, transactionUrl, transactionUrls }) {
   if (user.role !== "client" || user.is_demo) {
     throw Object.assign(new Error("Client account required"), { status: 403 });
   }
@@ -29,6 +29,8 @@ export async function saveSubmission(user, { requestId, subject, details, transa
     await ref.create({
       subject,
       details,
+      ...(question && { question }),
+      ...(additionalInfo && { additionalInfo }),
       ...(transactions.length && { transactions }),
       client_uid: user.id,
       client_name: profile?.full_name || user.full_name || user.email,
