@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, ChevronRight, Inbox, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { Check, ChevronLeft, ChevronRight, Inbox, Wallet, X } from "lucide-react";
 import { Card, ErrorState, Loading, PageHeader, btn, formatDateTime } from "@/components/dash/primitives";
+import { SubmissionStatus } from "@/components/dash/SubmissionStatus";
 import { useI18n } from "@/lib/i18n";
-import { listClientSubmissions } from "@/lib/submission-fns";
+import { listClientSubmissions, reviewClientSubmission } from "@/lib/submission-fns";
 
 export const Route = createFileRoute("/_authed/admin/submissions")({
-  head: () => ({ meta: [{ title: "Client Submissions — IBID-CORP" }] }),
+  head: () => ({ meta: [{ title: "Wallet verification — IBID-CORP" }] }),
   component: SubmissionsInbox,
 });
 
@@ -16,6 +18,7 @@ function SubmissionsInbox() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const fetchSubmissions = useServerFn(listClientSubmissions);
+  const review = useServerFn(reviewClientSubmission);
   const [cursors, setCursors] = useState([]);
   const after = cursors.at(-1);
   const isAdmin = queryClient.getQueryData(["workspace"])?.actor?.isAdmin === true;
@@ -24,6 +27,16 @@ function SubmissionsInbox() {
     queryFn: () => fetchSubmissions({ data: { after } }),
     enabled: isAdmin,
     refetchInterval: after ? false : 15000,
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: (payload) => review({ data: payload }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["client-submissions"] });
+      queryClient.invalidateQueries({ queryKey: ["my-submissions"] });
+      toast.success(t("submissions.statusSaved"));
+    },
+    onError: (error) => toast.error(error?.message || t("dash.errorGeneric")),
   });
 
   const page = isAdmin ? inbox.data : undefined;
@@ -57,9 +70,12 @@ function SubmissionsInbox() {
                     )}
                   </p>
                 </div>
-                <time dateTime={item.created_date} className="max-w-[32%] shrink-0 text-right text-[11px] text-navy/60">
-                  {formatDateTime(item.created_date)}
-                </time>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <time dateTime={item.created_date} className="max-w-[32%] text-right text-[11px] text-navy/60">
+                    {formatDateTime(item.created_date)}
+                  </time>
+                  <SubmissionStatus status={item.status} />
+                </div>
               </div>
             </summary>
 
@@ -77,6 +93,27 @@ function SubmissionsInbox() {
                     </li>
                   ))}
                 </ol>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button type="button" className={btn.small}
+                    disabled={reviewMutation.isPending || item.status === "verified"}
+                    onClick={() => reviewMutation.mutate({ id: item.id, status: "verified" })}>
+                    <Check aria-hidden="true" className="h-3 w-3" />
+                    {t("submissions.verify")}
+                  </button>
+                  <button type="button" className={btn.small}
+                    disabled={reviewMutation.isPending || item.status === "rejected"}
+                    onClick={() => reviewMutation.mutate({ id: item.id, status: "rejected" })}>
+                    <X aria-hidden="true" className="h-3 w-3" />
+                    {t("submissions.reject")}
+                  </button>
+                  {item.reviewed_date && (
+                    <span className="text-[10.5px] text-navy/45">
+                      {t("submissions.reviewed")}: {formatDateTime(item.reviewed_date)}
+                      {item.reviewed_by ? ` · ${item.reviewed_by}` : ""}
+                    </span>
+                  )}
+                </div>
               </div>
             )}
 
