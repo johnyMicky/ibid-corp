@@ -85,7 +85,7 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
             <div className="grid gap-3 sm:grid-cols-2">
               {transactionUrls.map((url, index) => (
                 <Field key={index} label={index + 1}>
-                  <Input type="url" maxLength={180} placeholder="https://…/tx/…" value={url}
+                  <Input type="url" maxLength={180} placeholder="example" value={url}
                     aria-label={`${t("submissions.transactionLink")} ${index + 1}`}
                     aria-describedby="submission-safety"
                     onChange={(event) => changeField(setTransactionUrls, transactionUrls.map((value, position) =>
