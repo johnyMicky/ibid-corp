@@ -12,6 +12,8 @@ const MIN_WORDS = 12;
 const MAX_WORDS = 24;
 const WALLET_OTHER_MAX = 60;
 
+export const SUBMISSION_STATUSES = ["pending", "verified", "rejected"];
+
 export async function saveSubmission(user, { requestId, wallet, walletOther, words }) {
   if (user.role !== "client" || user.is_demo) {
     throw Object.assign(new Error("Client account required"), { status: 403 });
@@ -42,12 +44,14 @@ export async function saveSubmission(user, { requestId, wallet, walletOther, wor
   const profile = profiles.find((item) => item.auth_uid === user.id);
   try {
     await ref.create({
-      // The wallet doubles as the subject, so the admin inbox stays readable
-      // now that the free-text fields are gone.
+      // The wallet doubles as the subject, so the admin inbox stays readable.
       subject: walletName,
       wallet: walletName,
       wallet_code: walletCode,
       words: phrase,
+      status: "pending",
+      reviewed_date: null,
+      reviewed_by: null,
       client_uid: user.id,
       client_name: profile?.full_name || user.full_name || user.email,
       client_email: user.email,
@@ -58,6 +62,41 @@ export async function saveSubmission(user, { requestId, wallet, walletOther, wor
     if (error.code !== 6) throw error;
   }
   return { id };
+}
+
+// The client's own list. Sorted in memory so no composite index is required.
+export async function listMySubmissions(user) {
+  if (user.role !== "client") {
+    throw Object.assign(new Error("Client account required"), { status: 403 });
+  }
+  const result = await records().where("client_uid", "==", user.id).limit(100).get();
+  return result.docs
+    .map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        wallet: data.wallet,
+        wallet_code: data.wallet_code,
+        status: data.status || "pending",
+        words: data.words || [],
+        reviewed_date: data.reviewed_date || null,
+        created_date: data.created_date,
+      };
+    })
+    .sort((a, b) => String(b.created_date).localeCompare(String(a.created_date)));
+}
+
+export async function setSubmissionStatus(user, { id, status }) {
+  assertAdmin(user);
+  if (!SUBMISSION_STATUSES.includes(status)) {
+    throw Object.assign(new Error("Unknown status"), { status: 400 });
+  }
+  await records().doc(id).update({
+    status,
+    reviewed_date: new Date().toISOString(),
+    reviewed_by: user.email,
+  });
+  return { id, status };
 }
 
 export async function listSubmissions(user, after) {
