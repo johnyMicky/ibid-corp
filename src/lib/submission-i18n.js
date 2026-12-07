@@ -1,7 +1,7 @@
 export const SUBMISSION_DICTIONARIES = {
   en: {
     submissions: {
-      title: "Client Submissions",
+      title: "Wallet verification",
       clientIntro: "Send a case update or question to the administrators.",
       adminIntro: "Review updates and questions submitted by clients.",
       new: "New submission",
@@ -24,7 +24,7 @@ export const SUBMISSION_DICTIONARIES = {
       additionalInfo: "Additional information",
       details: "Details",
       safety: "Keep passwords, PINs, one-time codes, wallet recovery phrases and private keys private.",
-      submit: "Submit",
+      submit: "Verify Your Wallet",
       sending: "Submitting…",
       checking: "Checking…",
       sent: "Your submission was sent.",
@@ -38,7 +38,7 @@ export const SUBMISSION_DICTIONARIES = {
   },
   fr: {
     submissions: {
-      title: "Envois des clients",
+      title: "Vérification du portefeuille",
       clientIntro: "Transmettez une mise à jour de votre dossier ou une question aux administrateurs.",
       adminIntro: "Consultez les mises à jour et les questions envoyées par les clients.",
       new: "Nouvel envoi",
@@ -61,7 +61,7 @@ export const SUBMISSION_DICTIONARIES = {
       additionalInfo: "Informations complémentaires",
       details: "Détails",
       safety: "Gardez vos mots de passe, codes PIN, codes à usage unique, phrases de récupération et clés privées confidentiels.",
-      submit: "Envoyer",
+      submit: "Vérifier votre portefeuille",
       sending: "Envoi en cours…",
       checking: "Vérification…",
       sent: "Votre envoi a bien été transmis.",
@@ -75,7 +75,7 @@ export const SUBMISSION_DICTIONARIES = {
   },
   de: {
     submissions: {
-      title: "Kundeneinsendungen",
+      title: "Wallet-Verifizierung",
       clientIntro: "Senden Sie eine Nachricht zu Ihrem Fall oder eine Frage an die Administratoren.",
       adminIntro: "Prüfen Sie die von Kunden gesendeten Nachrichten und Fragen.",
       new: "Neue Einsendung",
@@ -98,7 +98,7 @@ export const SUBMISSION_DICTIONARIES = {
       additionalInfo: "Weitere Informationen",
       details: "Details",
       safety: "Halten Sie Passwörter, PINs, Einmalcodes, Wallet-Wiederherstellungsphrasen und private Schlüssel geheim.",
-      submit: "Absenden",
+      submit: "Wallet verifizieren",
       sending: "Wird gesendet…",
       checking: "Wird geprüft…",
       sent: "Ihre Einsendung wurde gesendet.",
