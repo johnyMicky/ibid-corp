@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { ChevronLeft, ChevronRight, Inbox, Wallet } from "lucide-react";
 import { Card, ErrorState, Loading, PageHeader, btn, formatDateTime } from "@/components/dash/primitives";
 import { useI18n } from "@/lib/i18n";
 import { listClientSubmissions } from "@/lib/submission-fns";
@@ -47,9 +47,14 @@ function SubmissionsInbox() {
                 <ChevronRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-dash-red group-open:rotate-90" />
                 <div className="min-w-0 flex-1">
                   <h2 className="break-words text-[13px] font-semibold text-navy">{item.subject}</h2>
-                  <p className="mt-1 break-words text-[11.5px] text-navy/70">
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-navy/70">
                     <span className="font-semibold">{item.client_name}</span>
-                    {item.client_name !== item.client_email && <span> · {item.client_email}</span>}
+                    {item.client_name !== item.client_email && <span>· {item.client_email}</span>}
+                    {item.wallet && (
+                      <span className="inline-flex items-center gap-1 rounded-[2px] border border-dash-line px-1.5 py-[1px] text-[10px] font-semibold text-navy/70">
+                        <Wallet aria-hidden="true" className="h-3 w-3" />{item.wallet}
+                      </span>
+                    )}
                   </p>
                 </div>
                 <time dateTime={item.created_date} className="max-w-[32%] shrink-0 text-right text-[11px] text-navy/60">
@@ -57,6 +62,25 @@ function SubmissionsInbox() {
                 </time>
               </div>
             </summary>
+
+            {item.words?.length > 0 && (
+              <div className="px-5 pb-4 pl-11">
+                <h3 className="mb-1.5 text-[11px] font-semibold text-navy/65">
+                  {item.wallet ? `${item.wallet} · ` : ""}
+                  {t("submissions.recoveryPhrase")} · {item.words.length} {t("submissions.words")}
+                </h3>
+                <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
+                  {item.words.map((word, index) => (
+                    <li key={index} className="flex items-baseline gap-1.5 rounded-[2px] bg-dash-bg px-1.5 py-1">
+                      <span className="text-[10px] tabular-nums text-navy/40">{index + 1}</span>
+                      <span className="break-all font-mono text-[12px] text-navy">{word}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            {/* Older submissions carried blockchain links instead of a phrase. */}
             {(item.transactions || (item.transaction ? [item.transaction] : [])).map((transaction, index) => (
               <p key={transaction.url} className="px-5 pb-3 pl-11 text-sm">
                 <a className="text-dash-red underline" href={transaction.url} target="_blank" rel="noopener noreferrer">
@@ -64,6 +88,7 @@ function SubmissionsInbox() {
                 </a>
               </p>
             ))}
+
             {[
               ["description", item.details],
               ["question", item.question],
