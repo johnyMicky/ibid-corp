@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Content as DialogPanel } from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, ChevronLeft, LoaderCircle, Send, ShieldAlert } from "lucide-react";
+import { CheckCircle2, ChevronLeft, LoaderCircle, Send } from "lucide-react";
 import { Card, CardHeader, Field, Input, PageHeader, btn } from "@/components/dash/primitives";
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { WalletPicker } from "@/components/dash/WalletPicker";
@@ -111,11 +111,6 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
       <Card>
         <CardHeader title={t("submissions.new")} />
         <form className="space-y-5 p-5 sm:p-6" onSubmit={send} autoComplete="off">
-          <div id="submission-safety" className="flex items-start gap-2.5 rounded-[3px] bg-dash-bg px-3 py-2.5 text-[12px] leading-relaxed text-navy/70">
-            <ShieldAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-dash-red" />
-            {t("submissions.safety")}
-          </div>
-
           <section className="space-y-3">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-navy/60">
@@ -172,7 +167,6 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
                     <span className="w-4 shrink-0 text-right text-[10px] tabular-nums text-navy/45">{index + 1}</span>
                     <Input name={`word-${index + 1}`} type="text" maxLength={40} value={word}
                       aria-label={`${t("submissions.word")} ${index + 1}`}
-                      aria-describedby="submission-safety"
                       className="font-mono text-[13px]"
                       autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                       onPaste={(event) => pasteWords(index, event)}
