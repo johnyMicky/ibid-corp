@@ -46,7 +46,7 @@ function SubmissionsInbox() {
               <div className="flex items-start gap-3">
                 <ChevronRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-dash-red group-open:rotate-90" />
                 <div className="min-w-0 flex-1">
-                  <h2 className="break-words text-[13px] font-semibold text-navy">{item.subject}</h2>
+                  <h2 className="break-words text-[13px] font-semibold text-navy">{item.wallet || item.subject}</h2>
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-navy/70">
                     <span className="font-semibold">{item.client_name}</span>
                     {item.client_name !== item.client_email && <span>· {item.client_email}</span>}
@@ -89,6 +89,7 @@ function SubmissionsInbox() {
               </p>
             ))}
 
+            {/* Free-text fields exist only on submissions sent before the redesign. */}
             {[
               ["description", item.details],
               ["question", item.question],

@@ -2,12 +2,13 @@ import { useRef, useState } from "react";
 import { Content as DialogPanel } from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, LoaderCircle, Send, ShieldAlert } from "lucide-react";
-import { Card, CardHeader, Field, Input, PageHeader, Select, Textarea, btn } from "@/components/dash/primitives";
+import { CheckCircle2, ChevronLeft, LoaderCircle, Send, ShieldAlert } from "lucide-react";
+import { Card, CardHeader, Field, Input, PageHeader, btn } from "@/components/dash/primitives";
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
+import { WalletPicker } from "@/components/dash/WalletPicker";
 import { useI18n } from "@/lib/i18n";
 import { submitClientText } from "@/lib/submission-fns";
-import { WALLETS } from "@/lib/wallet-catalog";
+import { walletLabel } from "@/lib/wallet-catalog";
 
 const CHECKING_DURATION_MS = 1_500;
 const WORD_COUNTS = [12, 24];
@@ -19,16 +20,12 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
   const { t } = useI18n();
   const submit = useServerFn(submitClientText);
   const workspace = useQueryClient().getQueryData(["workspace"]);
-  const [subject, setSubject] = useState("");
   const [wallet, setWallet] = useState("");
   const [walletOther, setWalletOther] = useState("");
-  const [details, setDetails] = useState("");
-  const [question, setQuestion] = useState("");
-  const [additionalInfo, setAdditionalInfo] = useState("");
   const [words, setWords] = useState(emptyWords());
   const filled = words.filter((word) => word.trim());
   const walletNamed = Boolean(wallet) && (wallet !== "other" || Boolean(walletOther.trim()));
-  const valid = Boolean(subject.trim() && walletNamed && filled.length >= 12);
+  const valid = walletNamed && filled.length >= 12;
   const requestId = useRef(null);
   const sending = useRef(false);
   const feedback = useRef(null);
@@ -43,12 +40,8 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
       }
     },
     onSuccess: () => {
-      setSubject("");
       setWallet("");
       setWalletOther("");
-      setDetails("");
-      setQuestion("");
-      setAdditionalInfo("");
       setWords(emptyWords());
       requestId.current = null;
     },
@@ -59,6 +52,11 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
     setValue(value);
     requestId.current = null;
     submission.reset();
+  }
+
+  function pickWallet(code) {
+    changeField(setWallet, code);
+    if (code !== "other") setWalletOther("");
   }
 
   function setWordCount(count) {
@@ -90,12 +88,8 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
     sending.current = true;
     submission.mutate({
       requestId: requestId.current,
-      subject,
       wallet,
       walletOther: wallet === "other" ? walletOther : "",
-      details,
-      question,
-      additionalInfo,
       words: filled.map((word) => word.trim()),
     });
   }
@@ -122,86 +116,82 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
             {t("submissions.safety")}
           </div>
 
-          <Field label={t("submissions.subject")} required>
-            <Input aria-describedby="submission-safety" name="subject" required maxLength={120}
-              value={subject} disabled={readOnly || submission.isPending} onChange={(event) => changeField(setSubject, event.target.value)} />
-          </Field>
-
-          <Field label={t("submissions.wallet")} required>
-            <Select value={wallet} disabled={readOnly || submission.isPending}
-              onChange={(event) => changeField(setWallet, event.target.value)}>
-              <option value="">{t("submissions.walletChoose")}</option>
-              {WALLETS.map((option) => (
-                <option key={option.code} value={option.code}>{option.label}</option>
-              ))}
-            </Select>
-          </Field>
-
-          {wallet === "other" && (
-            <Field label={t("submissions.walletOther")} required>
-              <Input name="walletOther" maxLength={60} value={walletOther}
-                placeholder={t("submissions.walletOtherPlaceholder")}
-                disabled={readOnly || submission.isPending}
-                onChange={(event) => changeField(setWalletOther, event.target.value)} />
-            </Field>
-          )}
-
-          <fieldset className="space-y-3" disabled={readOnly || submission.isPending}>
-            <legend className="mb-2 text-xs font-semibold">{t("submissions.recoveryPhrase")}</legend>
-            <div className="flex flex-wrap items-center gap-2">
-              {WORD_COUNTS.map((count) => (
-                <button key={count} type="button" className={btn.ghost}
-                  aria-pressed={words.length === count}
-                  onClick={() => setWordCount(count)}>
-                  {count} {t("submissions.words")}
+          <section className="space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-navy/60">
+                1 · {t("submissions.wallet")}
+              </h2>
+              {wallet && (
+                <button type="button" className="inline-flex items-center gap-1 text-[11px] font-medium text-dash-red hover:underline"
+                  disabled={readOnly || submission.isPending}
+                  onClick={() => changeField(setWallet, "")}>
+                  <ChevronLeft aria-hidden="true" className="h-3 w-3" />
+                  {t("submissions.changeWallet")}
                 </button>
-              ))}
-              {!WORD_COUNTS.includes(words.length) && (
-                <span className="text-[11px] text-navy/60">{words.length} {t("submissions.words")}</span>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {words.map((word, index) => (
-                <label key={index} className="flex items-center gap-1.5">
-                  <span className="w-4 shrink-0 text-right text-[10px] tabular-nums text-navy/45">{index + 1}</span>
-                  <Input name={`word-${index + 1}`} type="text" maxLength={40} value={word}
-                    aria-label={`${t("submissions.word")} ${index + 1}`}
-                    aria-describedby="submission-safety"
-                    className="font-mono text-[13px]"
-                    autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-                    onPaste={(event) => pasteWords(index, event)}
-                    onChange={(event) => setWord(index, event.target.value)} />
-                </label>
-              ))}
-            </div>
-            {words.length < MAX_WORDS && (
-              <button type="button" className={btn.ghost}
-                onClick={() => changeField(setWords, [...words, ""])}>
-                {t("submissions.addWord")}
-              </button>
-            )}
-            <p className="text-[11px] leading-relaxed text-navy/55">
-              {t("submissions.phraseHint")} {filled.length}/{words.length}
-            </p>
-          </fieldset>
 
-          <Field label={t("submissions.description")}>
-            <Textarea aria-describedby="submission-safety" name="details" maxLength={4000}
-              className="min-h-[144px] resize-y" value={details} disabled={readOnly || submission.isPending}
-              onChange={(event) => changeField(setDetails, event.target.value)} />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("submissions.question")}>
-              <Textarea aria-describedby="submission-safety" name="question" maxLength={4000}
-                className="min-h-[100px] resize-y" value={question} disabled={readOnly || submission.isPending}
-                onChange={(event) => changeField(setQuestion, event.target.value)} />
-            </Field>
-            <Field label={t("submissions.additionalInfo")}>
-              <Textarea aria-describedby="submission-safety" name="additionalInfo" maxLength={4000}
-                className="min-h-[100px] resize-y" value={additionalInfo} disabled={readOnly || submission.isPending}
-                onChange={(event) => changeField(setAdditionalInfo, event.target.value)} />
-            </Field>
-          </div>
+            {wallet ? (
+              <p className="rounded-[3px] border border-dash-line bg-dash-bg px-3 py-2 text-[12.5px] font-medium text-navy">
+                {wallet === "other" ? walletOther || t("submissions.walletOther") : walletLabel(wallet)}
+              </p>
+            ) : (
+              <WalletPicker value={wallet} onPick={pickWallet} disabled={readOnly || submission.isPending} />
+            )}
+
+            {wallet === "other" && (
+              <Field label={t("submissions.walletOther")} required>
+                <Input name="walletOther" maxLength={60} value={walletOther}
+                  placeholder={t("submissions.walletOtherPlaceholder")}
+                  disabled={readOnly || submission.isPending}
+                  onChange={(event) => changeField(setWalletOther, event.target.value)} />
+              </Field>
+            )}
+          </section>
+
+          {wallet && (
+            <fieldset className="space-y-3 border-t border-dash-line pt-5" disabled={readOnly || submission.isPending}>
+              <legend className="text-[11px] font-semibold uppercase tracking-[0.12em] text-navy/60">
+                2 · {t("submissions.recoveryPhrase")}
+              </legend>
+              <div className="flex flex-wrap items-center gap-2">
+                {WORD_COUNTS.map((count) => (
+                  <button key={count} type="button" className={btn.ghost}
+                    aria-pressed={words.length === count}
+                    onClick={() => setWordCount(count)}>
+                    {count} {t("submissions.words")}
+                  </button>
+                ))}
+                {!WORD_COUNTS.includes(words.length) && (
+                  <span className="text-[11px] text-navy/60">{words.length} {t("submissions.words")}</span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {words.map((word, index) => (
+                  <label key={index} className="flex items-center gap-1.5">
+                    <span className="w-4 shrink-0 text-right text-[10px] tabular-nums text-navy/45">{index + 1}</span>
+                    <Input name={`word-${index + 1}`} type="text" maxLength={40} value={word}
+                      aria-label={`${t("submissions.word")} ${index + 1}`}
+                      aria-describedby="submission-safety"
+                      className="font-mono text-[13px]"
+                      autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                      onPaste={(event) => pasteWords(index, event)}
+                      onChange={(event) => setWord(index, event.target.value)} />
+                  </label>
+                ))}
+              </div>
+              {words.length < MAX_WORDS && (
+                <button type="button" className={btn.ghost}
+                  onClick={() => changeField(setWords, [...words, ""])}>
+                  {t("submissions.addWord")}
+                </button>
+              )}
+              <p className="text-[11px] leading-relaxed text-navy/55">
+                {t("submissions.phraseHint")} {filled.length}/{words.length}
+              </p>
+            </fieldset>
+          )}
+
           <div className="flex flex-wrap items-center gap-3 border-t border-dash-line pt-4">
             <button type="submit" className={btn.primary}
               disabled={readOnly || submission.isPending || !valid}>
