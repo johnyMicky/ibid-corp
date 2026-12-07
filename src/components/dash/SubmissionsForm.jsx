@@ -1,13 +1,14 @@
 import { useRef, useState } from "react";
 import { Content as DialogPanel } from "@radix-ui/react-dialog";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, ChevronLeft, LoaderCircle, Send } from "lucide-react";
-import { Card, CardHeader, Field, Input, PageHeader, btn } from "@/components/dash/primitives";
+import { Card, CardHeader, Field, Input, PageHeader, btn, formatDate } from "@/components/dash/primitives";
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { WalletPicker } from "@/components/dash/WalletPicker";
+import { SubmissionStatus } from "@/components/dash/SubmissionStatus";
 import { useI18n } from "@/lib/i18n";
-import { submitClientText } from "@/lib/submission-fns";
+import { listMyClientSubmissions, submitClientText } from "@/lib/submission-fns";
 import { walletLabel } from "@/lib/wallet-catalog";
 
 const CHECKING_DURATION_MS = 1_500;
@@ -18,7 +19,9 @@ const emptyWords = (count = 12) => Array.from({ length: count }, () => "");
 
 export function SubmissionsForm({ readOnly = false, profile } = {}) {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
   const submit = useServerFn(submitClientText);
+  const fetchMine = useServerFn(listMyClientSubmissions);
   const workspace = useQueryClient().getQueryData(["workspace"]);
   const [wallet, setWallet] = useState("");
   const [walletOther, setWalletOther] = useState("");
@@ -29,6 +32,12 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
   const requestId = useRef(null);
   const sending = useRef(false);
   const feedback = useRef(null);
+
+  const mine = useQuery({
+    queryKey: ["my-submissions"],
+    queryFn: () => fetchMine({ data: {} }),
+    refetchInterval: 30_000,
+  });
 
   const submission = useMutation({
     mutationFn: async (data) => {
@@ -44,6 +53,7 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
       setWalletOther("");
       setWords(emptyWords());
       requestId.current = null;
+      queryClient.invalidateQueries({ queryKey: ["my-submissions"] });
     },
     onSettled: () => { sending.current = false; },
   });
@@ -104,6 +114,8 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
       </div>
     );
   }
+
+  const items = mine.data || [];
 
   return (
     <div className="max-w-[720px]">
@@ -205,6 +217,48 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
           </div>
         </form>
       </Card>
+
+      <Card className="mt-4">
+        <CardHeader title={t("submissions.myWallets")} subtitle={t("submissions.myWalletsHint")} />
+        {mine.isPending && <p className="px-5 py-4 text-[11.5px] text-navy/45">{t("submissions.loading")}</p>}
+        {!mine.isPending && items.length === 0 && (
+          <p className="px-5 py-4 text-[11.5px] text-navy/55">{t("submissions.noWallets")}</p>
+        )}
+        <ul className="divide-y divide-dash-line">
+          {items.map((item) => (
+            <li key={item.id}>
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 hover:bg-dash-bg/60 [&::-webkit-details-marker]:hidden">
+                  <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-navy/35 transition group-open:-rotate-90" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[12.5px] font-medium text-navy">{item.wallet}</span>
+                    <span className="block text-[10.5px] text-navy/45">
+                      {formatDate(item.created_date)} · {item.words.length} {t("submissions.words")}
+                    </span>
+                  </span>
+                  <SubmissionStatus status={item.status} />
+                </summary>
+                <div className="px-5 pb-3 pl-10">
+                  <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
+                    {item.words.map((word, index) => (
+                      <li key={index} className="flex items-baseline gap-1.5 rounded-[2px] bg-dash-bg px-1.5 py-1">
+                        <span className="text-[10px] tabular-nums text-navy/40">{index + 1}</span>
+                        <span className="break-all font-mono text-[12px] text-navy">{word}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  {item.reviewed_date && (
+                    <p className="mt-2 text-[10.5px] text-navy/45">
+                      {t("submissions.reviewed")}: {formatDate(item.reviewed_date)}
+                    </p>
+                  )}
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
       <Dialog open={submission.isPending}>
         <DialogPortal>
           <DialogOverlay className="bg-navy/45 motion-reduce:animate-none" />
