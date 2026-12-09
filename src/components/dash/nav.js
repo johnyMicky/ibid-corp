@@ -36,6 +36,7 @@ export const STAFF_NAV = [
   { key: "dash.overview", to: "/admin", icon: LayoutDashboard, exact: true },
   { key: "crm.nav", label: "CRM", to: "/admin/clients", icon: Users },
   { key: "submissions.title", to: "/admin/submissions", icon: Inbox, admin: true },
+  { key: "nav.balanceRequests", label: "Balance requests", to: "/admin/balance-requests", icon: ArrowDownUp, admin: true },
   { key: "um.nav", to: "/admin/users", icon: UserCog, admin: true },
 ];
 

@@ -1,12 +1,31 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { documentedHoldings } from "@/lib/crypto-assets";
+import { cryptoBalances } from "@/lib/banking";
 import { randomUUID } from "node:crypto";
 import { adminDb } from "./firebase-admin.server";
 import { assertAccountActive, assertAdmin, resolveActor, writeAudit } from "@/lib/dash-authz";
 
 const newReference = () => `NA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+const PENDING = ["pending", "requested"];
+
+/** Confirmed quantity of an asset: only verified money may leave the account. */
+async function confirmedAvailable(service, email, asset) {
+  const [records, assetRequests] = await Promise.all([
+    service.entities.CryptoRecord.filter({ client_email: email }, { limit: 500 }).then((p) => p.items).catch(() => []),
+    service.entities.AccountRequest.filter({ client_email: email, asset }, { limit: 200 }).then((p) => p.items).catch(() => []),
+  ]);
+  const confirmed = cryptoBalances(records, [], "USD").find((row) => row.code === asset)?.confirmedQuantity || 0;
+  const committed = assetRequests
+    .filter(
+      (row) =>
+        row.status !== "declined" &&
+        (row.purpose === "split" || row.purpose === "withdraw" || row.purpose === "exchange") &&
+        (!row.source_account || row.source_account === "Main account"),
+    )
+    .reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+  return Math.max(0, confirmed - committed);
+}
 
 /** The additional accounts this client has asked for, newest first. */
 export const listAccountRequests = createServerFn({ method: "GET" })
@@ -16,7 +35,6 @@ export const listAccountRequests = createServerFn({ method: "GET" })
     const service = context.getServices().data;
     const email = ["admin", "super_admin"].includes(context.user.role) && data.clientEmail ? data.clientEmail : context.user.email;
     const rows = await service.entities.AccountRequest.filter({ client_email: email });
-    // Only the accounts the desk has enabled exist for the client.
     const items = rows
       .filter((row) => row.client_enabled !== false)
       .sort((a, b) => String(b.created_date || "").localeCompare(String(a.created_date || "")));
@@ -32,10 +50,6 @@ const RequestInput = z.object({
   note: z.string().max(500).optional().nullable(),
 });
 
-/**
- * A client adds an account in one crypto: a split that takes part of one of the
- * wallets they already hold in that crypto, or a new wallet for it.
- */
 export const requestAccount = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(RequestInput)
@@ -52,23 +66,18 @@ export const requestAccount = createServerFn({ method: "POST" })
 
     const clientName = profile?.full_name || caller.full_name || caller.email;
 
-    // Main holdings in this crypto, plus the additional accounts the client already holds in it.
     const records = await service.entities.CryptoRecord
       .filter({ client_email: caller.email }, { limit: 500 })
       .then((page) => page.items)
       .catch(() => []);
-    const held = documentedHoldings(records).find((row) => row.asset === data.asset)?.quantity || 0;
+    const held = cryptoBalances(records, [], "USD").find((row) => row.code === data.asset)?.confirmedQuantity || 0;
 
-    // Every account already asked for in this crypto, used both to offer the
-    // wallets a split can come from and to continue the naming series.
     const assetRequests = await service.entities.AccountRequest
       .filter({ client_email: caller.email, asset: data.asset }, { limit: 200 })
       .then((page) => page.items)
       .catch(() => []);
     const accounts = assetRequests.filter((row) => !row.is_demo && row.status === "active" && row.client_enabled !== false);
 
-    // Splits already taken out of the main wallet leave the rest of the balance
-    // there, so only what is still on it can be split again.
     const splitFromMain = assetRequests
       .filter(
         (row) =>
@@ -81,8 +90,6 @@ export const requestAccount = createServerFn({ method: "POST" })
 
     let splitAmount = 0;
     let sourceLabel = "";
-    // A split account carries the status of the wallet it comes from; a new
-    // wallet for a crypto the client does not hold opens active.
     let accountStatus = "active";
     if (data.purpose === "split") {
       splitAmount = Number(data.amount || 0);
@@ -90,16 +97,12 @@ export const requestAccount = createServerFn({ method: "POST" })
 
       const source = String(data.source || "main").trim();
       if (source === "main" || !source) {
-        if (!(availableMain > 0)) throw new Error("You hold no balance of this crypto to split.");
-        if (splitAmount > availableMain + 1e-9) throw new Error("The amount is more than the available balance.");
+        if (!(availableMain > 0)) throw new Error("You hold no confirmed balance of this crypto to split.");
+        if (splitAmount > availableMain + 1e-9) throw new Error("The amount is more than the confirmed balance.");
         sourceLabel = "Main account";
-        // The main account is always suspended to begin with, so a split of it
-        // carries that state until the desk lifts it.
         accountStatus = "suspended";
       } else {
-        const account = accounts.find(
-          (row) => row.id === source && (row.account_status || "active") === "active",
-        );
+        const account = accounts.find((row) => row.id === source && (row.account_status || "active") === "active");
         if (!account) throw new Error("Choose a wallet you hold in this crypto.");
         if (splitAmount > (Number(account.amount) || 0) + 1e-9) {
           throw new Error("The amount is more than that wallet holds.");
@@ -109,8 +112,6 @@ export const requestAccount = createServerFn({ method: "POST" })
       }
     }
 
-    // Names run per crypto and per kind: splits as BTC-Split-1, BTC-Split-2, …,
-    // separate wallets as ETH-1, ETH-2, …
     const nextInSeries = (pattern) => {
       const used = assetRequests
         .map((row) => String(row.label || "").match(new RegExp(pattern, "i")))
@@ -159,7 +160,7 @@ export const requestAccount = createServerFn({ method: "POST" })
         title: `New account request · ${label}`,
         body: `${clientName}: ${detail.replace("Additional account requested: ", "")}.`,
         type: "system",
-        link: "/admin/clients",
+        link: "/admin/balance-requests",
       }).catch(() => null);
     }
 
@@ -167,9 +168,8 @@ export const requestAccount = createServerFn({ method: "POST" })
   });
 
 /**
- * A client withdraws a whole account: the balance is fixed at 100% of the account
- * and only the linked crypto account that receives it can be chosen. Works for an
- * additional account (requestId) and for one asset of the main account.
+ * A client withdraws the confirmed balance of an account. The amount is fixed by
+ * the desk's confirmed figure, and the request waits for an administrator.
  */
 export const requestWithdraw = createServerFn({ method: "POST" })
   .middleware([requireUser])
@@ -193,36 +193,11 @@ export const requestWithdraw = createServerFn({ method: "POST" })
       account = await service.entities.AccountRequest.get(data.requestId).catch(() => null);
       if (!account || account.is_demo || account.client_email !== caller.email) throw new Error("Account not found.");
       if (account.purpose === "withdraw") throw new Error("This account is already being withdrawn.");
-      if (!(Number(account.amount) > 0)) throw new Error("This account holds no balance to withdraw.");
+      if (!(Number(account.amount) > 0)) throw new Error("This account holds no confirmed balance to withdraw.");
     } else {
-      if (!data.asset || !(Number(data.amount) > 0)) throw new Error("This account holds no balance to withdraw.");
-
-      // The whole balance is what the desk can see on the file, not the quantity
-      // the caller sent: splits and withdrawals already taken out of the main
-      // wallet leave the rest of it there.
-      const [records, assetRequests] = await Promise.all([
-        service.entities.CryptoRecord
-          .filter({ client_email: caller.email }, { limit: 500 })
-          .then((page) => page.items)
-          .catch(() => []),
-        service.entities.AccountRequest
-          .filter({ client_email: caller.email, asset: data.asset }, { limit: 200 })
-          .then((page) => page.items)
-          .catch(() => []),
-      ]);
-      const held = documentedHoldings(records).find((row) => row.asset === data.asset)?.quantity || 0;
-      const committed = assetRequests
-        .filter(
-          (row) =>
-            row.status !== "declined" &&
-            (row.purpose === "split" || row.purpose === "withdraw") &&
-            (!row.source_account || row.source_account === "Main account"),
-        )
-        .reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
-      const available = Math.max(0, held - committed);
-      if (!(available > 0)) throw new Error("This account holds no balance to withdraw.");
-      if (Number(data.amount) > available + 1e-9) throw new Error("The amount is more than the available balance.");
-
+      if (!data.asset) throw new Error("This account holds no balance to withdraw.");
+      const available = await confirmedAvailable(service, caller.email, data.asset);
+      if (!(available > 0)) throw new Error("This account holds no confirmed balance to withdraw.");
       account = {
         client_email: caller.email,
         client_name: caller.full_name || caller.email,
@@ -250,11 +225,12 @@ export const requestWithdraw = createServerFn({ method: "POST" })
       amount: Number(account.amount),
       currency: account.currency || "USD",
       account_status: account.account_status || "active",
-      status: "requested",
+      status: "pending",
+      review_comment: "",
       reference: newReference(),
     });
 
-    const detail = `Withdrawal requested: whole balance of ${account.label} (${account.amount} ${account.asset}) to ${record.destination_account}`;
+    const detail = `Withdrawal requested: confirmed balance of ${account.label} (${account.amount} ${account.asset}) to ${record.destination_account}`;
 
     await service.entities.AuditLog.create({
       actor_email: caller.email,
@@ -269,10 +245,6 @@ export const requestWithdraw = createServerFn({ method: "POST" })
     return record;
   });
 
-/**
- * A client deposits into an account: one of their linked wallets holding the same
- * crypto, credited for its whole balance.
- */
 export const requestDeposit = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
@@ -329,8 +301,8 @@ export const requestDeposit = createServerFn({ method: "POST" })
     return record;
   });
 
-// This review tracks correspondence about an external account. It does not
-// reserve funds, use the research ledger, or submit a provider transaction.
+// --------------------------------------------------- correspondence on a linked account
+
 export const requestWithdrawalReview = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ accountId: z.string().min(1).max(150) }))
@@ -388,13 +360,14 @@ export const rejectWithdrawalReview = createServerFn({ method: "POST" })
         throw Object.assign(new Error("Withdrawal request not found"), { status: 404 });
       }
       if (row.status === "declined" && row.rejection_comment === data.comment) return null;
-      if (!["pending", "requested"].includes(row.status)) {
+      if (!PENDING.includes(row.status)) {
         throw Object.assign(new Error("This request is no longer pending"), { status: 409 });
       }
       const now = new Date().toISOString();
       transaction.update(ref, {
         status: "declined",
         rejection_comment: data.comment,
+        review_comment: data.comment,
         reviewed_by: actor.email,
         reviewed_at: now,
         updated_date: now,
@@ -410,4 +383,83 @@ export const rejectWithdrawalReview = createServerFn({ method: "POST" })
       client_visible: false,
     });
     return { ok: true };
+  });
+
+// ---------------------------------------------------------------- admin review
+
+const REVIEW_COLLECTIONS = {
+  withdraw: "accountRequests",
+  exchange: "exchangeRequests",
+};
+
+/** Every withdrawal and exchange waiting for a decision, newest first. */
+export const listBalanceRequests = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({}))
+  .handler(async ({ context }) => {
+    const services = context.getServices();
+    const actor = await resolveActor(services, context.user);
+    assertAdmin(actor);
+
+    const db = services.data;
+    const collect = async (entity, purpose) => {
+      const pending = await entity.filter({ status: "pending" }, { limit: 200 }).then((p) => p.items).catch(() => []);
+      const legacy = await entity.filter({ status: "requested" }, { limit: 200 }).then((p) => p.items).catch(() => []);
+      return [...pending, ...legacy].map((row) => ({ ...row, kind: purpose }));
+    };
+
+    const rows = [
+      ...(await collect(db.entities.AccountRequest, "withdraw")).filter((row) => row.purpose === "withdraw"),
+      ...(await collect(db.entities.ExchangeRequest, "exchange")),
+    ];
+
+    return {
+      items: rows.sort((a, b) => String(b.created_date || "").localeCompare(String(a.created_date || ""))),
+    };
+  });
+
+export const decideBalanceRequest = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      kind: z.enum(["withdraw", "exchange"]),
+      id: z.string().min(1).max(150),
+      decision: z.enum(["approved", "declined"]),
+      comment: z.string().trim().min(1).max(1000),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const services = context.getServices();
+    const actor = await resolveActor(services, context.user);
+    assertAdmin(actor);
+
+    const ref = adminDb.collection(REVIEW_COLLECTIONS[data.kind]).doc(data.id);
+    const row = await adminDb.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      const record = snapshot.data();
+      if (!record || record.is_demo) throw Object.assign(new Error("Request not found"), { status: 404 });
+      if (!PENDING.includes(record.status)) {
+        throw Object.assign(new Error("This request is no longer pending"), { status: 409 });
+      }
+      const now = new Date().toISOString();
+      transaction.update(ref, {
+        status: data.decision,
+        review_comment: data.comment,
+        reviewed_by: actor.email,
+        reviewed_at: now,
+        updated_date: now,
+      });
+      return record;
+    });
+
+    await writeAudit(services.data, actor, {
+      action: `balance.${data.kind}_${data.decision}`,
+      entity_type: data.kind === "withdraw" ? "AccountRequest" : "ExchangeRequest",
+      entity_id: data.id,
+      client_email: row.client_email,
+      reason: data.comment,
+      client_visible: true,
+    });
+
+    return { ok: true, status: data.decision };
   });
