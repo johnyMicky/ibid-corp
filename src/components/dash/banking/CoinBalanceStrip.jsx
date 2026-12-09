@@ -11,15 +11,7 @@ export function CoinBalanceStrip({ groups = [], totals, currency = "USD", update
 
   return (
     <div className="grid gap-px bg-dash-line sm:grid-cols-2 xl:grid-cols-3">
-      <div className="grid gap-px bg-dash-line sm:col-span-2 sm:grid-cols-3 xl:col-span-3">
-        <div className="bg-white px-5 py-4">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
-            {t("ac.totalSourceOfFunds")}
-          </p>
-          <p className="mt-2 font-heading text-[22px] leading-none tabular-nums text-navy">
-            {fiat(totals.lost, currency)}
-          </p>
-        </div>
+      <div className="grid gap-px bg-dash-line sm:col-span-2 sm:grid-cols-2 xl:col-span-3">
         <div className="bg-white px-5 py-4">
           <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
             {t("ac.totalConfirmedBalance")}
@@ -57,23 +49,13 @@ export function CoinBalanceStrip({ groups = [], totals, currency = "USD", update
             </p>
             <p className="mt-1 text-[10px] tabular-nums text-navy/45">{fiat(fiatTotals.confirmed, currency)}</p>
 
-            <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-dash-line pt-2">
-              <div>
-                <dt className="text-[8.5px] font-semibold uppercase tracking-[0.1em] text-navy/40">
-                  {t("ac.totalSourceOfFunds")}
-                </dt>
-                <dd className="mt-0.5 text-[11px] font-medium tabular-nums text-navy">
-                  {tokenAmount(coin.lost, decimals)} {code}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[8.5px] font-semibold uppercase tracking-[0.1em] text-navy/40">
-                  {t("ac.unconfirmed")}
-                </dt>
-                <dd className="mt-0.5 text-[11px] font-medium tabular-nums text-amber-700">
-                  {tokenAmount(coin.unconfirmed, decimals)} {code}
-                </dd>
-              </div>
+            <dl className="mt-3 border-t border-dash-line pt-2">
+              <dt className="text-[8.5px] font-semibold uppercase tracking-[0.1em] text-navy/40">
+                {t("ac.unconfirmed")}
+              </dt>
+              <dd className="mt-0.5 text-[11px] font-medium tabular-nums text-amber-700">
+                {tokenAmount(coin.unconfirmed, decimals)} {code}
+              </dd>
             </dl>
           </div>
         );
