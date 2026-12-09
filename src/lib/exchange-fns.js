@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { decimalsFor, documentedHoldings, priceIn, round } from "@/lib/crypto-assets";
+import { decimalsFor, priceIn, round } from "@/lib/crypto-assets";
+import { caseCoinTotals } from "@/lib/case-totals";
 import { assertAccountActive } from "@/lib/dash-authz";
 import { loadRates } from "@/lib/market-rates.server";
 
@@ -59,7 +60,7 @@ export const createExchangeRequest = createServerFn({ method: "POST" })
         .catch(() => []),
     ]);
 
-    const confirmed = documentedHoldings(records).find((row) => row.asset === data.fromAsset)?.quantity || 0;
+    const confirmed = caseCoinTotals(records, data.fromAsset).confirmed;
     const committed = requests
       .filter(
         (row) =>
