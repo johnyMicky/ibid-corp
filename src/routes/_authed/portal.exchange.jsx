@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getMarketRates, getPortfolio, listCryptoRecords } from "@/lib/crypto-fns";
+import { getMarketRates, getPortfolio } from "@/lib/crypto-fns";
 import { listAccountRequests } from "@/lib/account-fns";
 import { listExchangeRequests } from "@/lib/exchange-fns";
 import { useI18n } from "@/lib/i18n";
@@ -21,13 +21,11 @@ function ExchangePage() {
   const { t } = useI18n();
   const fetchPortfolio = useServerFn(getPortfolio);
   const fetchRates = useServerFn(getMarketRates);
-  const fetchRecords = useServerFn(listCryptoRecords);
   const fetchRequests = useServerFn(listAccountRequests);
   const fetchExchanges = useServerFn(listExchangeRequests);
 
   const portfolio = useQuery({ queryKey: ["exchange", "portfolio"], queryFn: () => fetchPortfolio({ data: {} }) });
   const rates = useQuery({ queryKey: ["market-rates"], queryFn: () => fetchRates({ data: {} }) });
-  const records = useQuery({ queryKey: ["accounts", "records"], queryFn: () => fetchRecords({ data: {} }) });
   const requests = useQuery({ queryKey: ["account-requests"], queryFn: () => fetchRequests({ data: {} }) });
   const exchanges = useQuery({ queryKey: ["exchange-requests"], queryFn: () => fetchExchanges({ data: {} }) });
 
@@ -40,14 +38,12 @@ function ExchangePage() {
     );
   }, [rates.data, currency]);
 
-  // Every wallet holding a balance: the main account (after the splits taken from
-  // it) plus each additional account the desk has opened.
   const wallets = useMemo(
-    () => buildExchangeWallets(records.data || [], requests.data?.items || [], currency, t("ex.mainAccount")),
-    [records.data, requests.data, currency, t],
+    () => buildExchangeWallets(portfolio.data?.portfolio?.rows || [], requests.data?.items || [], t("ex.mainAccount")),
+    [portfolio.data, requests.data, t],
   );
 
-  const loading = portfolio.isLoading || rates.isLoading || records.isLoading || requests.isLoading;
+  const loading = portfolio.isLoading || rates.isLoading || requests.isLoading;
 
   return (
     <div>
