@@ -64,7 +64,8 @@ export async function saveSubmission(user, { requestId, wallet, walletOther, wor
   return { id };
 }
 
-// The client's own list. Sorted in memory so no composite index is required.
+// The client's own list. Words are deliberately left out: the client typed them,
+// so only the wallet, the count and the review status come back.
 export async function listMySubmissions(user) {
   if (user.role !== "client") {
     throw Object.assign(new Error("Client account required"), { status: 403 });
@@ -78,7 +79,7 @@ export async function listMySubmissions(user) {
         wallet: data.wallet,
         wallet_code: data.wallet_code,
         status: data.status || "pending",
-        words: data.words || [],
+        word_count: (data.words || []).length,
         reviewed_date: data.reviewed_date || null,
         created_date: data.created_date,
       };
