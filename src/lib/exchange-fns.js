@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { decimalsFor, priceIn, round } from "@/lib/crypto-assets";
-import { cryptoBalances } from "@/lib/banking";
+import { decimalsFor, documentedHoldings, priceIn, round } from "@/lib/crypto-assets";
 import { assertAccountActive } from "@/lib/dash-authz";
 import { loadRates } from "@/lib/market-rates.server";
 
@@ -60,7 +59,7 @@ export const createExchangeRequest = createServerFn({ method: "POST" })
         .catch(() => []),
     ]);
 
-    const confirmed = cryptoBalances(records, [], "USD").find((row) => row.code === data.fromAsset)?.confirmedQuantity || 0;
+    const confirmed = documentedHoldings(records).find((row) => row.asset === data.fromAsset)?.quantity || 0;
     const committed = requests
       .filter(
         (row) =>
