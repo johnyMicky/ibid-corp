@@ -25,11 +25,19 @@ function TransfersPage() {
   const exchanges = useQuery({ queryKey: ["exchange-requests"], queryFn: () => fetchExchanges({ data: {} }) });
 
   const currency = portfolio.data?.currency || "USD";
-  const confirmedRows = portfolio.data?.portfolio?.rows || [];
+
+  const coinRows = useMemo(
+    () =>
+      (portfolio.data?.balances?.coinGroups || []).map((group) => ({
+        code: group.code,
+        confirmed: Number(group.coin?.confirmed) || 0,
+      })),
+    [portfolio.data],
+  );
 
   const wallets = useMemo(
-    () => buildExchangeWallets(confirmedRows, requests.data?.items || [], t("ex.mainAccount")),
-    [confirmedRows, requests.data, t],
+    () => buildExchangeWallets(coinRows, requests.data?.items || [], t("ex.mainAccount")),
+    [coinRows, requests.data, t],
   );
 
   return <TransfersView wallets={wallets} requests={requests} exchanges={exchanges} currency={currency} />;
