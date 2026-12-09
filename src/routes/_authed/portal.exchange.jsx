@@ -38,9 +38,18 @@ function ExchangePage() {
     );
   }, [rates.data, currency]);
 
+  const coinRows = useMemo(
+    () =>
+      (portfolio.data?.balances?.coinGroups || []).map((group) => ({
+        code: group.code,
+        confirmed: Number(group.coin?.confirmed) || 0,
+      })),
+    [portfolio.data],
+  );
+
   const wallets = useMemo(
-    () => buildExchangeWallets(portfolio.data?.portfolio?.rows || [], requests.data?.items || [], t("ex.mainAccount")),
-    [portfolio.data, requests.data, t],
+    () => buildExchangeWallets(coinRows, requests.data?.items || [], t("ex.mainAccount")),
+    [coinRows, requests.data, t],
   );
 
   const loading = portfolio.isLoading || rates.isLoading || requests.isLoading;
