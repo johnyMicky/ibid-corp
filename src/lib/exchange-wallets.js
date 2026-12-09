@@ -2,9 +2,9 @@
  * The wallets a client can move money from: the confirmed balance of the main
  * account (minus everything already committed) plus every active additional
  * account. Only confirmed money can leave, so the counts match the server.
- * `confirmedRows` are the portfolio rows: [{ code, quantity }].
+ * `coinRows` are the balance groups: [{ code, confirmed }].
  */
-export function buildExchangeWallets(confirmedRows = [], requests = [], mainLabel = "Main account") {
+export function buildExchangeWallets(coinRows = [], requests = [], mainLabel = "Main account") {
   const committed = (requests || [])
     .filter(
       (row) =>
@@ -19,9 +19,9 @@ export function buildExchangeWallets(confirmedRows = [], requests = [], mainLabe
       return totals;
     }, {});
 
-  return (confirmedRows || []).map((row) => {
+  return (coinRows || []).map((row) => {
     const code = row.code;
-    const confirmed = Math.max(0, (Number(row.quantity) || 0) - (committed[code] || 0));
+    const confirmed = Math.max(0, (Number(row.confirmed) || 0) - (committed[code] || 0));
     const accounts = [];
 
     if (confirmed > 0) {
