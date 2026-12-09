@@ -1,14 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { decimalsFor, priceIn, documentedHoldings, round } from "@/lib/crypto-assets";
+import { decimalsFor, priceIn, round } from "@/lib/crypto-assets";
+import { cryptoBalances } from "@/lib/banking";
 import { assertAccountActive } from "@/lib/dash-authz";
 import { loadRates } from "@/lib/market-rates.server";
 
 const ASSET = z.enum(["BTC", "ETH", "USDT"]);
 const newReference = () => `EX-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
-/** The exchanges this client has asked for, newest first. */
 export const listExchangeRequests = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ clientEmail: z.string().optional() }))
@@ -21,9 +21,9 @@ export const listExchangeRequests = createServerFn({ method: "GET" })
   });
 
 /**
- * A client exchanges one crypto for another. The quantity is checked against the
- * wallet it leaves, and the rate and the received quantity are calculated on the
- * server from the live market quote, never taken from the browser.
+ * A client exchanges confirmed crypto for another asset. The quantity is checked
+ * against the confirmed balance, and the rate is calculated on the server from
+ * the live market quote. The request waits for an administrator.
  */
 export const createExchangeRequest = createServerFn({ method: "POST" })
   .middleware([requireUser])
@@ -60,19 +60,18 @@ export const createExchangeRequest = createServerFn({ method: "POST" })
         .catch(() => []),
     ]);
 
-    const held = documentedHoldings(records)
-      .find((row) => row.asset === data.fromAsset)?.quantity || 0;
-    const splitFromMain = requests
+    const confirmed = cryptoBalances(records, [], "USD").find((row) => row.code === data.fromAsset)?.confirmedQuantity || 0;
+    const committed = requests
       .filter(
         (row) =>
-          row.purpose === "split" &&
           row.status !== "declined" &&
+          (row.purpose === "split" || row.purpose === "withdraw" || row.purpose === "exchange") &&
           row.asset === data.fromAsset &&
           (!row.source_account || row.source_account === "Main account"),
       )
       .reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
 
-    let available = Math.max(0, held - splitFromMain);
+    let available = Math.max(0, confirmed - committed);
     if (data.fromAccount !== "Main account") {
       const account = requests.find(
         (row) => !row.is_demo && row.label === data.fromAccount && row.asset === data.fromAsset && row.status === "active",
@@ -80,8 +79,8 @@ export const createExchangeRequest = createServerFn({ method: "POST" })
       if (!account) throw new Error("Choose one of your accounts.");
       available = Number(account.amount) || 0;
     }
-    if (!(available > 0)) throw new Error("That wallet holds no balance to exchange.");
-    if (data.fromAmount > available + 1e-9) throw new Error("The amount is more than the available balance.");
+    if (!(available > 0)) throw new Error("That wallet holds no confirmed balance to exchange.");
+    if (data.fromAmount > available + 1e-9) throw new Error("The amount is more than the confirmed balance.");
 
     const rates = await loadRates();
     const currency = profile?.preferred_currency || "USD";
@@ -107,7 +106,8 @@ export const createExchangeRequest = createServerFn({ method: "POST" })
       value: round(data.fromAmount * priceFrom, 2),
       currency,
       note: data.note || "",
-      status: "requested",
+      status: "pending",
+      review_comment: "",
       reference: newReference(),
     });
 
