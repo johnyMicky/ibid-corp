@@ -10,8 +10,8 @@ import { WithdrawDialog } from "@/components/dash/banking/WithdrawDialog";
 import { cn } from "@/lib/utils";
 
 /**
- * The client's main IBID-CORP account: one live total, the confirmed and
- * unconfirmed split, and every asset with its value at the current quote.
+ * The client's main IBID-CORP account: the confirmed and unconfirmed split and
+ * every asset with its value at the current quote.
  */
 export function NorthmarkAccountCard({
   currency,
@@ -70,7 +70,7 @@ export function NorthmarkAccountCard({
       {coinGroups.length ? (
         <CoinBalanceStrip groups={coinGroups} totals={recordTotals} currency={currency} updatedAt={updatedAt} />
       ) : (
-        <div className="grid gap-px bg-dash-line sm:grid-cols-3">
+        <div className="grid gap-px bg-dash-line sm:grid-cols-2">
           <div className="bg-white px-5 py-4">
             <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
               {t("ac.confirmedBalance")}
@@ -79,14 +79,6 @@ export function NorthmarkAccountCard({
               {fiat(recordTotals.confirmed, currency)}
             </p>
             {updatedAt && <p className="mt-2 text-[10px] text-navy/40">{t("ac.prices", { time: updatedAt })}</p>}
-          </div>
-          <div className="bg-white px-5 py-4">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
-              {t("ac.sourceOfFunds")}
-            </p>
-            <p className="mt-2 font-heading text-[22px] leading-none tabular-nums text-navy">
-              {fiat(recordTotals.lost, currency)}
-            </p>
           </div>
           <div className="bg-white px-5 py-4">
             <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-navy/40">
@@ -107,7 +99,7 @@ export function NorthmarkAccountCard({
             {assets.map((row) => (
               <li
                 key={row.code}
-                className="grid grid-cols-2 gap-x-4 gap-y-2 px-5 py-2.5 sm:grid-cols-[minmax(0,1fr)_96px_104px_104px_96px_100px_164px] sm:items-center"
+                className="grid grid-cols-2 gap-x-4 gap-y-2 px-5 py-2.5 sm:grid-cols-[minmax(0,1fr)_104px_104px_96px_100px_164px] sm:items-center"
               >
                 <span className="col-span-2 flex min-w-0 items-center gap-2.5 sm:col-span-1">
                   <CurrencyMark code={row.code} size={18} />
@@ -116,17 +108,6 @@ export function NorthmarkAccountCard({
                     <span className="block text-[10px] tabular-nums text-navy/45">
                       {tokenAmount(groupOf(row.code).coin.confirmed, row.decimals)} {row.code}
                     </span>
-                  </span>
-                </span>
-                <span className="text-right">
-                  <span className="block text-[8.5px] font-semibold uppercase tracking-[0.1em] text-navy/40">
-                    {t("ac.sourceOfFunds")}
-                  </span>
-                  <span className="mt-0.5 block text-[10.5px] tabular-nums text-navy/60">
-                    {tokenAmount(groupOf(row.code).coin.lost, row.decimals)} {row.code}
-                  </span>
-                  <span className="block text-[11px] font-medium tabular-nums text-navy">
-                    {fiat(groupOf(row.code).fiat.lost, currency)}
                   </span>
                 </span>
                 <span className="text-right">
