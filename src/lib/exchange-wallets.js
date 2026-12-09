@@ -1,14 +1,10 @@
-import { ASSET_CODES } from "@/lib/crypto-assets";
-import { cryptoBalances } from "@/lib/banking";
-
 /**
  * The wallets a client can move money from: the confirmed balance of the main
  * account (minus everything already committed) plus every active additional
- * account. Only confirmed money can leave, so the counts here match the server.
+ * account. Only confirmed money can leave, so the counts match the server.
+ * `confirmedRows` are the portfolio rows: [{ code, quantity }].
  */
-export function buildExchangeWallets(records = [], requests = [], currency = "USD", mainLabel = "Main account") {
-  const held = cryptoBalances(records, [], currency);
-
+export function buildExchangeWallets(confirmedRows = [], requests = [], mainLabel = "Main account") {
   const committed = (requests || [])
     .filter(
       (row) =>
@@ -23,9 +19,9 @@ export function buildExchangeWallets(records = [], requests = [], currency = "US
       return totals;
     }, {});
 
-  return ASSET_CODES.map((code) => {
-    const row = held.find((item) => item.code === code);
-    const confirmed = Math.max(0, (row?.confirmedQuantity || 0) - (committed[code] || 0));
+  return (confirmedRows || []).map((row) => {
+    const code = row.code;
+    const confirmed = Math.max(0, (Number(row.quantity) || 0) - (committed[code] || 0));
     const accounts = [];
 
     if (confirmed > 0) {
@@ -34,15 +30,15 @@ export function buildExchangeWallets(records = [], requests = [], currency = "US
 
     (requests || [])
       .filter(
-        (row) =>
-          row.status === "active" &&
-          row.asset === code &&
-          (row.purpose === "split" || row.purpose === "deposit") &&
-          Number(row.amount) > 0,
+        (item) =>
+          item.status === "active" &&
+          item.asset === code &&
+          (item.purpose === "split" || item.purpose === "deposit") &&
+          Number(item.amount) > 0,
       )
-      .forEach((row) => {
-        const amount = Number(row.amount) || 0;
-        accounts.push({ id: row.id, label: row.label, value: row.label, quantity: amount, confirmed: amount });
+      .forEach((item) => {
+        const amount = Number(item.amount) || 0;
+        accounts.push({ id: item.id, label: item.label, value: item.label, quantity: amount, confirmed: amount });
       });
 
     return { code, accounts, total: accounts.reduce((sum, account) => sum + account.quantity, 0) };
