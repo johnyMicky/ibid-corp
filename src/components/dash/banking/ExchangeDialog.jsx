@@ -13,11 +13,11 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * Exchanging the confirmed balance of a wallet for another cryptocurrency. The
+ * Exchanging the confirmed balance of one wallet for another cryptocurrency. The
  * rate is calculated on the server from the live market, and the request waits
  * for an administrator.
  */
-export function ExchangeDialog({ account, clientEmail, readOnly = false }) {
+export function ExchangeDialog({ asset, fromAccount = "Main account", available = 0, clientEmail, readOnly = false }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const send = useServerFn(createExchangeRequest);
@@ -32,8 +32,8 @@ export function ExchangeDialog({ account, clientEmail, readOnly = false }) {
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
 
-  const fromAsset = String(account?.asset || "").toUpperCase();
-  const available = Number(account?.confirmed_balance ?? account?.balance ?? 0) || 0;
+  const fromAsset = String(asset || "").toUpperCase();
+  const amountAvailable = Number(available) || 0;
   const targets = ASSET_CODES.filter((code) => code !== fromAsset);
 
   const linked = useQuery({
@@ -46,7 +46,7 @@ export function ExchangeDialog({ account, clientEmail, readOnly = false }) {
   );
 
   const start = () => {
-    setFromAmount(available ? String(available) : "");
+    setFromAmount(amountAvailable ? String(amountAvailable) : "");
     setToAsset(targets[0] || "");
     setToAccount("Main account");
     setNote("");
@@ -69,7 +69,7 @@ export function ExchangeDialog({ account, clientEmail, readOnly = false }) {
       await send({
         data: {
           fromAsset,
-          fromAccount: "Main account",
+          fromAccount: fromAccount || "Main account",
           fromAmount: amount,
           toAsset,
           toAccount: toAccount || "Main account",
@@ -91,12 +91,9 @@ export function ExchangeDialog({ account, clientEmail, readOnly = false }) {
       <button
         type="button"
         onClick={start}
-        disabled={readOnly || available <= 0}
+        disabled={readOnly || amountAvailable <= 0}
         title={readOnly ? t("bk.readOnly") : undefined}
-        className={cn(
-          btn.ghost,
-          (readOnly || available <= 0) && "cursor-not-allowed opacity-50",
-        )}
+        className={cn(btn.ghost, (readOnly || amountAvailable <= 0) && "cursor-not-allowed opacity-50")}
       >
         <Repeat className="h-3 w-3" aria-hidden="true" />
         {t("ex.exchange")}
@@ -107,7 +104,7 @@ export function ExchangeDialog({ account, clientEmail, readOnly = false }) {
           <DialogHeader className="border-b border-dash-line px-5 py-3.5">
             <DialogTitle className="text-[12.5px] font-semibold text-navy">{t("ex.exchange")}</DialogTitle>
             <DialogDescription className="mt-0.5 text-[11px] leading-relaxed text-navy/50">
-              {account?.institution || account?.label}
+              {fromAccount}
             </DialogDescription>
           </DialogHeader>
 
@@ -128,14 +125,17 @@ export function ExchangeDialog({ account, clientEmail, readOnly = false }) {
                   />
                   <button
                     type="button"
-                    onClick={() => setFromAmount(String(available))}
+                    onClick={() => setFromAmount(String(amountAvailable))}
                     className="shrink-0 text-[10px] font-medium uppercase tracking-[0.08em] text-navy/50 hover:text-navy"
                   >
                     {fromAsset}
                   </button>
                 </div>
                 <p className="mt-1 text-[10.5px] leading-relaxed text-navy/45">
-                  {t("ex.available", { amount: tokenAmount(available, cryptoDecimals(fromAsset)), asset: fromAsset })}
+                  {t("ex.available", {
+                    amount: tokenAmount(amountAvailable, cryptoDecimals(fromAsset)),
+                    asset: fromAsset,
+                  })}
                 </p>
               </div>
 
