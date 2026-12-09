@@ -226,34 +226,15 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
         )}
         <ul className="divide-y divide-dash-line">
           {items.map((item) => (
-            <li key={item.id}>
-              <details className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 hover:bg-dash-bg/60 [&::-webkit-details-marker]:hidden">
-                  <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-navy/35 transition group-open:-rotate-90" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[12.5px] font-medium text-navy">{item.wallet}</span>
-                    <span className="block text-[10.5px] text-navy/45">
-                      {formatDate(item.created_date)} · {item.words.length} {t("submissions.words")}
-                    </span>
-                  </span>
-                  <SubmissionStatus status={item.status} />
-                </summary>
-                <div className="px-5 pb-3 pl-10">
-                  <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
-                    {item.words.map((word, index) => (
-                      <li key={index} className="flex items-baseline gap-1.5 rounded-[2px] bg-dash-bg px-1.5 py-1">
-                        <span className="text-[10px] tabular-nums text-navy/40">{index + 1}</span>
-                        <span className="break-all font-mono text-[12px] text-navy">{word}</span>
-                      </li>
-                    ))}
-                  </ol>
-                  {item.reviewed_date && (
-                    <p className="mt-2 text-[10.5px] text-navy/45">
-                      {t("submissions.reviewed")}: {formatDate(item.reviewed_date)}
-                    </p>
-                  )}
-                </div>
-              </details>
+            <li key={item.id} className="flex items-center gap-3 px-5 py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12.5px] font-medium text-navy">{item.wallet}</span>
+                <span className="block text-[10.5px] text-navy/45">
+                  {formatDate(item.created_date)} · {item.word_count} {t("submissions.words")}
+                  {item.reviewed_date ? ` · ${t("submissions.reviewed")} ${formatDate(item.reviewed_date)}` : ""}
+                </span>
+              </span>
+              <SubmissionStatus status={item.status} />
             </li>
           ))}
         </ul>
