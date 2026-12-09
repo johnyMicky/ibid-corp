@@ -3,13 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listAccountRequests, requestWithdrawalReview } from "@/lib/account-fns";
+import { listExchangeRequests } from "@/lib/exchange-fns";
 import { listLinkedAccounts } from "@/lib/link-fns";
 
 export const Route = createFileRoute("/_authed/portal/transfers")({
   head: () => ({ meta: [{ title: "Withdraw / Deposit — IBID-CORP" }] }),
   component: TransfersPage,
 });
-
 
 function TransfersPage() {
   const fetchAccounts = useServerFn(listLinkedAccounts);
@@ -27,5 +27,15 @@ function TransfersPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["account-requests"] }),
   });
 
-  return <TransfersView accountsQuery={accountsQuery} requests={requests} submission={submission} />;
+  const listExchanges = useServerFn(listExchangeRequests);
+  const exchanges = useQuery({ queryKey: ["exchange-requests"], queryFn: () => listExchanges({ data: {} }) });
+
+  return (
+    <TransfersView
+      accountsQuery={accountsQuery}
+      requests={requests}
+      exchanges={exchanges}
+      submission={submission}
+    />
+  );
 }
