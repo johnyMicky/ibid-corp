@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { cryptoBalances } from "@/lib/banking";
+import { documentedHoldings } from "@/lib/crypto-assets";
 import { randomUUID } from "node:crypto";
 import { adminDb } from "./firebase-admin.server";
 import { assertAccountActive, assertAdmin, resolveActor, writeAudit } from "@/lib/dash-authz";
@@ -15,7 +15,7 @@ async function confirmedAvailable(service, email, asset) {
     service.entities.CryptoRecord.filter({ client_email: email }, { limit: 500 }).then((p) => p.items).catch(() => []),
     service.entities.AccountRequest.filter({ client_email: email, asset }, { limit: 200 }).then((p) => p.items).catch(() => []),
   ]);
-  const confirmed = cryptoBalances(records, [], "USD").find((row) => row.code === asset)?.confirmedQuantity || 0;
+  const confirmed = documentedHoldings(records).find((row) => row.asset === asset)?.quantity || 0;
   const committed = assetRequests
     .filter(
       (row) =>
@@ -70,7 +70,7 @@ export const requestAccount = createServerFn({ method: "POST" })
       .filter({ client_email: caller.email }, { limit: 500 })
       .then((page) => page.items)
       .catch(() => []);
-    const held = cryptoBalances(records, [], "USD").find((row) => row.code === data.asset)?.confirmedQuantity || 0;
+    const held = documentedHoldings(records).find((row) => row.asset === data.asset)?.quantity || 0;
 
     const assetRequests = await service.entities.AccountRequest
       .filter({ client_email: caller.email, asset: data.asset }, { limit: 200 })
