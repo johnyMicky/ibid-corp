@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { documentedHoldings } from "@/lib/crypto-assets";
+import { caseCoinTotals } from "@/lib/case-totals";
 import { randomUUID } from "node:crypto";
 import { adminDb } from "./firebase-admin.server";
 import { assertAccountActive, assertAdmin, resolveActor, writeAudit } from "@/lib/dash-authz";
@@ -9,13 +9,13 @@ import { assertAccountActive, assertAdmin, resolveActor, writeAudit } from "@/li
 const newReference = () => `NA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 const PENDING = ["pending", "requested"];
 
-/** Confirmed quantity of an asset: only verified money may leave the account. */
+/** Confirmed quantity of an asset: only attested money may leave the account. */
 async function confirmedAvailable(service, email, asset) {
   const [records, assetRequests] = await Promise.all([
     service.entities.CryptoRecord.filter({ client_email: email }, { limit: 500 }).then((p) => p.items).catch(() => []),
     service.entities.AccountRequest.filter({ client_email: email, asset }, { limit: 200 }).then((p) => p.items).catch(() => []),
   ]);
-  const confirmed = documentedHoldings(records).find((row) => row.asset === asset)?.quantity || 0;
+  const confirmed = caseCoinTotals(records, asset).confirmed;
   const committed = assetRequests
     .filter(
       (row) =>
@@ -70,7 +70,7 @@ export const requestAccount = createServerFn({ method: "POST" })
       .filter({ client_email: caller.email }, { limit: 500 })
       .then((page) => page.items)
       .catch(() => []);
-    const held = documentedHoldings(records).find((row) => row.asset === data.asset)?.quantity || 0;
+    const held = caseCoinTotals(records, data.asset).confirmed;
 
     const assetRequests = await service.entities.AccountRequest
       .filter({ client_email: caller.email, asset: data.asset }, { limit: 200 })
