@@ -1,28 +1,52 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDownToLine, ArrowUpFromLine, Wallet } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { Card, CardHeader, EmptyState, ErrorState, Loading, PageHeader, StatusBadge, btn, formatDate, money } from "@/components/dash/primitives";
+import { Card, CardHeader, EmptyState, ErrorState, Loading, PageHeader, btn, formatDate, money } from "@/components/dash/primitives";
 import { InstitutionMark } from "@/components/dash/banking/InstitutionMark";
 import { CurrencyMark } from "@/components/dash/banking/CurrencyMark";
 import { WithdrawalRequestsCard } from "@/components/dash/banking/WithdrawalRequestsCard";
 import { WithdrawDialog } from "@/components/dash/banking/WithdrawDialog";
 import { ExchangeDialog } from "@/components/dash/banking/ExchangeDialog";
 import { ExchangeHistory } from "@/components/dash/exchange/ExchangeHistory";
-import { ASSET_CODES } from "@/lib/crypto-assets";
+import { ASSET_CODES, tokenAmount } from "@/lib/crypto-assets";
+import { cryptoDecimals } from "@/lib/crypto-catalog";
 
 const KIND_KEY = { exchange: "bk.kindExchange", bank: "bk.kindBank", wallet: "bk.kindWallet" };
 
-export function TransfersView({ accountsQuery, requests, exchanges = {}, submission = {}, readOnly = false }) {
+export function TransfersView({ wallets = [], requests, exchanges = {}, accountsQuery, currency = "USD", readOnly = false }) {
   const { t } = useI18n();
-  const { data, isLoading, isError, refetch } = accountsQuery;
-  const accounts = data?.items || [];
-  const withdrawals = (requests.data?.items || []).filter((row) => ["withdraw_review", "withdraw"].includes(row.purpose));
+  const linked = accountsQuery?.data?.items || [];
+  const withdrawals = (requests?.data?.items || []).filter((row) => ["withdraw_review", "withdraw"].includes(row.purpose));
   const exchangesList = exchanges.data?.items || [];
 
-  const waitingOn = (account) =>
-    withdrawals.some(
-      (row) => row.status === "pending" && (row.source_account === account.institution || row.source_account_id === account.id),
-    );
+  // Confirmed balances of the main and additional accounts; the linked accounts
+  // are only a fallback for the staff preview.
+  const rows = wallets.length
+    ? wallets.flatMap((wallet) =>
+        (wallet.accounts || []).map((account) => ({
+          key: `${wallet.code}:${account.id}`,
+          asset: wallet.code,
+          label: account.label,
+          requestId: account.id === "main" ? null : account.id,
+          confirmed: Number(account.confirmed ?? account.quantity ?? 0) || 0,
+          linkedRow: false,
+        })),
+      )
+    : linked.map((account) => ({
+        key: account.id,
+        asset: account.asset || account.currency || "",
+        label: account.institution || account.reference || "—",
+        requestId: null,
+        confirmed: Number(account.confirmed_balance ?? account.balance ?? 0) || 0,
+        linkedRow: true,
+        kind: account.kind,
+        identifier: account.account_identifier,
+        linkedAt: account.linked_at,
+        status: account.status,
+      }));
+
+  const waitingOn = (row) =>
+    withdrawals.some((item) => item.status === "pending" && item.source_account === row.label);
 
   return (
     <div>
@@ -30,42 +54,45 @@ export function TransfersView({ accountsQuery, requests, exchanges = {}, submiss
 
       <Card>
         <CardHeader title={t("bk.accountsHeld")} subtitle={t("bk.holderNote")} />
-        {isLoading && (
+        {accountsQuery?.isLoading && (
           <div className="p-5">
             <Loading rows={3} />
           </div>
         )}
-        {isError && <ErrorState onRetry={() => refetch()} />}
-        {!isLoading && !isError && accounts.length === 0 && (
+        {accountsQuery?.isError && <ErrorState onRetry={() => accountsQuery.refetch()} />}
+        {!rows.length && !accountsQuery?.isLoading && (
           <EmptyState icon={Wallet} title={t("bk.noAccounts")} body={t("lk.transfersBody")} />
         )}
-        {accounts.length > 0 && (
+        {rows.length > 0 && (
           <ul className="divide-y divide-dash-line">
-            {accounts.map((account) => {
-              const currency = account.currency || account.asset || "";
-              const confirmed = Number(account.confirmed_balance ?? account.balance ?? 0) || 0;
-              const isCrypto = ASSET_CODES.includes(String(account.asset || "").toUpperCase());
-              const blocked = readOnly || account.status !== "linked" || waitingOn(account);
+            {rows.map((row) => {
+              const isCrypto = ASSET_CODES.includes(String(row.asset || "").toUpperCase());
+              const blocked = readOnly || row.confirmed <= 0 || waitingOn(row);
               return (
-                <li key={account.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                  <InstitutionMark name={account.institution} size={26} />
+                <li key={row.key} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                  {row.linkedRow ? (
+                    <InstitutionMark name={row.label} size={26} />
+                  ) : (
+                    <CurrencyMark code={row.asset} size={22} />
+                  )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-medium text-navy">{account.institution}</p>
+                    <p className="truncate text-[12px] font-medium text-navy">{row.label}</p>
                     <p className="text-[10.5px] text-navy/45">
-                      {t(KIND_KEY[account.kind] || "bk.kindBank")}
-                      {account.account_identifier ? ` · ${account.account_identifier}` : ""}
-                      {account.linked_at ? ` · ${formatDate(account.linked_at)}` : ""}
+                      {row.linkedRow
+                        ? [t(KIND_KEY[row.kind] || "bk.kindBank"), row.identifier, row.linkedAt && formatDate(row.linkedAt)]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : row.asset}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="flex items-center justify-end gap-1.5 font-heading text-[14px] tabular-nums text-navy">
-                      <CurrencyMark code={currency} size={12} />
-                      {money(confirmed, currency || "GBP")}
+                      <CurrencyMark code={row.asset} size={12} />
+                      {row.linkedRow ? money(row.confirmed, row.asset || currency) : `${tokenAmount(row.confirmed, cryptoDecimals(row.asset))} ${row.asset}`}
                     </p>
                     <p className="text-[9.5px] uppercase tracking-[0.1em] text-navy/40">{t("bk.confirmed")}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <StatusBadge namespace="acct" value={account.status === "linked" ? "active" : "planned"} />
                     {readOnly ? (
                       <button type="button" disabled className={btn.ghost} title={t("bk.readOnly")}>
                         <ArrowDownToLine className="h-3 w-3" aria-hidden="true" />
@@ -81,25 +108,41 @@ export function TransfersView({ accountsQuery, requests, exchanges = {}, submiss
                       </Link>
                     )}
 
-                    {confirmed > 0 && !blocked ? (
-                      <WithdrawDialog
-                        account={{
-                          label: account.institution || account.reference || "Main account",
-                          asset: account.asset,
-                          amount: confirmed,
-                          status: "active",
-                        }}
-                        currency={account.currency || "USD"}
-                      />
-                    ) : (
+                    {blocked ? (
                       <button type="button" disabled className={btn.ghost}>
                         <ArrowUpFromLine className="h-3 w-3" aria-hidden="true" />
                         {t("ac.withdraw")}
                       </button>
+                    ) : (
+                      <WithdrawDialog
+                        {...(row.requestId
+                          ? {
+                              request: {
+                                id: row.requestId,
+                                asset: row.asset,
+                                amount: row.confirmed,
+                                label: row.label,
+                                account_status: "active",
+                              },
+                            }
+                          : {
+                              account: {
+                                label: row.label,
+                                asset: row.asset,
+                                amount: row.confirmed,
+                                status: "active",
+                              },
+                            })}
+                        currency={currency}
+                      />
                     )}
 
-                    {isCrypto && confirmed > 0 && !blocked ? (
-                      <ExchangeDialog account={account} />
+                    {isCrypto && !blocked ? (
+                      <ExchangeDialog
+                        asset={row.asset}
+                        fromAccount={row.requestId ? row.label : "Main account"}
+                        available={row.confirmed}
+                      />
                     ) : null}
                   </div>
                 </li>
@@ -109,9 +152,9 @@ export function TransfersView({ accountsQuery, requests, exchanges = {}, submiss
         )}
       </Card>
 
-      {requests.isPending && <Loading rows={2} />}
-      {requests.isError && <ErrorState onRetry={() => requests.refetch()} />}
-      {requests.isSuccess && <WithdrawalRequestsCard withdrawals={withdrawals} />}
+      {requests?.isPending && <Loading rows={2} />}
+      {requests?.isError && <ErrorState onRetry={() => requests.refetch()} />}
+      {requests?.isSuccess && <WithdrawalRequestsCard withdrawals={withdrawals} />}
 
       <ExchangeHistory
         requests={exchangesList}

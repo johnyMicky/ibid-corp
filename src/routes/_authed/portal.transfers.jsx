@@ -1,10 +1,13 @@
-import { TransfersView } from "@/components/dash/banking/TransfersView";
+import { useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listAccountRequests, requestWithdrawalReview } from "@/lib/account-fns";
+import { getPortfolio, listCryptoRecords } from "@/lib/crypto-fns";
+import { listAccountRequests } from "@/lib/account-fns";
 import { listExchangeRequests } from "@/lib/exchange-fns";
-import { listLinkedAccounts } from "@/lib/link-fns";
+import { buildExchangeWallets } from "@/lib/exchange-wallets";
+import { useI18n } from "@/lib/i18n";
+import { TransfersView } from "@/components/dash/banking/TransfersView";
 
 export const Route = createFileRoute("/_authed/portal/transfers")({
   head: () => ({ meta: [{ title: "Withdraw / Deposit — IBID-CORP" }] }),
@@ -12,30 +15,30 @@ export const Route = createFileRoute("/_authed/portal/transfers")({
 });
 
 function TransfersPage() {
-  const fetchAccounts = useServerFn(listLinkedAccounts);
-  const accountsQuery = useQuery({
-    queryKey: ["linked-accounts", "transfers"],
-    queryFn: () => fetchAccounts({ data: {} }),
-  });
+  const { t } = useI18n();
+  const fetchPortfolio = useServerFn(getPortfolio);
+  const fetchRecords = useServerFn(listCryptoRecords);
+  const fetchRequests = useServerFn(listAccountRequests);
+  const fetchExchanges = useServerFn(listExchangeRequests);
 
-  const queryClient = useQueryClient();
-  const listRequests = useServerFn(listAccountRequests);
-  const submitRequest = useServerFn(requestWithdrawalReview);
-  const requests = useQuery({ queryKey: ["account-requests"], queryFn: () => listRequests({ data: {} }) });
-  const submission = useMutation({
-    mutationFn: (accountId) => submitRequest({ data: { accountId } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["account-requests"] }),
-  });
+  const portfolio = useQuery({ queryKey: ["exchange", "portfolio"], queryFn: () => fetchPortfolio({ data: {} }) });
+  const records = useQuery({ queryKey: ["accounts", "records"], queryFn: () => fetchRecords({ data: {} }) });
+  const requests = useQuery({ queryKey: ["account-requests"], queryFn: () => fetchRequests({ data: {} }) });
+  const exchanges = useQuery({ queryKey: ["exchange-requests"], queryFn: () => fetchExchanges({ data: {} }) });
 
-  const listExchanges = useServerFn(listExchangeRequests);
-  const exchanges = useQuery({ queryKey: ["exchange-requests"], queryFn: () => listExchanges({ data: {} }) });
+  const currency = portfolio.data?.currency || "USD";
+
+  const wallets = useMemo(
+    () => buildExchangeWallets(records.data || [], requests.data?.items || [], currency, t("ex.mainAccount")),
+    [records.data, requests.data, currency, t],
+  );
 
   return (
     <TransfersView
-      accountsQuery={accountsQuery}
+      wallets={wallets}
       requests={requests}
       exchanges={exchanges}
-      submission={submission}
+      currency={currency}
     />
   );
 }
