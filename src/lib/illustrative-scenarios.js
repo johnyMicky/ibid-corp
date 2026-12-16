@@ -7,6 +7,29 @@ export function illustrativeScenarios(records, email) {
   ).map((record) => ({ ...record.illustrative_scenario, id: record.id }));
 }
 
+const money = (value) => Math.round((Number(value) || 0) * 100) / 100;
+
+/**
+ * The scenario as a statement ledger: the opening deposit, then every operation
+ * with the balance the account carries after it, so the table reconciles with
+ * the closing figure instead of ending on a leveraged trade value.
+ */
+export function scenarioLedger(scenario) {
+  const rows = scenario?.rows || [];
+  const start = money(rows[0]?.value);
+  const profit = money(rows.reduce((sum, row) => sum + (Number(row.profit) || 0), 0));
+  let running = start;
+  return {
+    start,
+    profit,
+    end: money(start + profit),
+    rows: rows.map((row) => {
+      running = money(running + (Number(row.profit) || 0));
+      return { ...row, balance: running };
+    }),
+  };
+}
+
 export function scenarioRows(scenario) {
   const day = (at) => {
     const date = new Date(at);
