@@ -641,7 +641,7 @@ export const inviteUser = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({
     email: z.string().email(), full_name: z.string().trim().min(1).max(120),
-    username: z.string().regex(/^[a-z0-9._-]{3,40}$/i), password: z.string().min(12).max(128),
+    username: z.string().trim().regex(/^[a-z0-9._-]{3,40}$/i), password: z.string().min(12).max(128),
     role: z.enum(["client", "agent", "admin", "super_admin"]),
     sendVerification: z.boolean().optional(),
     intake: z.object({
