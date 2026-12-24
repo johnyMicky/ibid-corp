@@ -277,9 +277,9 @@ export const resetAppUserPassword = createServerFn({ method: "POST" })
   });
 
 /**
- * Deletes the application account: the staff grant goes, the profile is archived
- * and suspended so the account cannot sign in to the app. The platform login
- * itself is removed from the dashboard's App Users page.
+ * Deletes the application account for good: the staff grant, the username handle,
+ * the Auth identity and the profile itself go. Nothing is left behind for the
+ * client list to keep showing.
  */
 export const deleteAppUser = createServerFn({ method: "POST" })
   .middleware([requireUser])
@@ -299,23 +299,25 @@ export const deleteAppUser = createServerFn({ method: "POST" })
     await Promise.all(grants.map((grant) => db.entities.StaffAccess.delete(grant.id)));
 
     const profile = await profileFor(db, email);
-    if (profile) {
-      await db.entities.ClientProfile.update(profile.id, {
-        archived: true,
-        status: "suspended",
-        role: "client",
+    // A self-registered profile carries the uid as its document id, so either one
+    // identifies the identity to remove.
+    const uid = profile?.auth_uid || profile?.id || null;
+
+    if (profile?.username) {
+      await adminDb.collection("usernames").doc(profile.username.toLowerCase()).delete().catch(() => null);
+    }
+    if (uid) {
+      await adminAuth.deleteUser(uid).catch((error) => {
+        if (error.code !== "auth/user-not-found") throw error;
       });
     }
+    if (profile) await adminDb.collection("clientProfiles").doc(profile.id).delete();
 
-    if (profile?.auth_uid) {
-      await adminAuth.deleteUser(profile.auth_uid);
-      if (profile.username) await adminDb.collection("usernames").doc(profile.username.toLowerCase()).delete();
-    }
     await writeAudit(db, actor, {
       action: "user.deleted",
       entity_type: "ClientProfile",
       entity_id: profile?.id || "",
-      detail: `Account access revoked for ${email}`,
+      detail: `Account and login removed for ${email}`,
       previous_value: current,
       new_value: "deleted",
       client_email: email,
