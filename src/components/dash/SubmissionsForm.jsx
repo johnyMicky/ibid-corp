@@ -116,12 +116,26 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
   }
 
   const items = mine.data || [];
+  const verified = items.filter((item) => item.status === "verified");
 
   return (
     <div className="max-w-[720px]">
       <PageHeader title={t("submissions.title")} subtitle={t("submissions.clientIntro")} />
+
+      {verified.length > 0 && (
+        <div className="mb-4 flex items-start gap-2.5 rounded-[3px] border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <CheckCircle2 aria-hidden="true" className="mt-[2px] h-4 w-4 shrink-0 text-emerald-700" />
+          <p className="text-[12px] leading-relaxed text-emerald-900">
+            <strong className="font-semibold">
+              {t("submissions.alreadyVerified", { wallet: verified.map((item) => item.wallet).join(", ") })}
+            </strong>{" "}
+            {t("submissions.alreadyVerifiedBody")}
+          </p>
+        </div>
+      )}
+
       <Card>
-        <CardHeader title={t("submissions.new")} />
+        <CardHeader title={verified.length ? t("submissions.anotherWallet") : t("submissions.new")} />
         <form className="space-y-5 p-5 sm:p-6" onSubmit={send} autoComplete="off">
           <section className="space-y-3">
             <div className="flex items-baseline justify-between gap-3">
@@ -221,7 +235,10 @@ export function SubmissionsForm({ readOnly = false, profile } = {}) {
       <Card className="mt-4">
         <CardHeader title={t("submissions.myWallets")} subtitle={t("submissions.myWalletsHint")} />
         {mine.isPending && <p className="px-5 py-4 text-[11.5px] text-navy/45">{t("submissions.loading")}</p>}
-        {!mine.isPending && items.length === 0 && (
+        {mine.isError && (
+          <p className="px-5 py-4 text-[11.5px] text-red-700">{t("submissions.listError")}</p>
+        )}
+        {!mine.isPending && !mine.isError && items.length === 0 && (
           <p className="px-5 py-4 text-[11.5px] text-navy/55">{t("submissions.noWallets")}</p>
         )}
         <ul className="divide-y divide-dash-line">
