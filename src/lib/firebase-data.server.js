@@ -175,8 +175,11 @@ async function readSession(request) {
     entities.ClientProfile.filter({ user_email: email }),
     entities.StaffAccess.filter({ user_email: email }),
   ]);
-  const bound = profiles.find((profile) => profile.auth_uid === identity.uid);
-  if (!bound && (!identity.email_verified || profiles.some((profile) => profile.auth_uid) || grants.length)) {
+  // A self-registered client has a profile whose document id is their own uid, so
+  // either identifier binds the file. Email verification no longer blocks a
+  // session: a client may sign in as soon as registration finishes.
+  const bound = profiles.find((profile) => profile.auth_uid === identity.uid || profile.id === identity.uid);
+  if (!bound && (profiles.some((profile) => profile.auth_uid) || grants.length)) {
     throw Object.assign(new Error("Account verification required"), { status: 403 });
   }
   if (profiles.some((profile) => profile.archived || profile.status === "suspended")) {
