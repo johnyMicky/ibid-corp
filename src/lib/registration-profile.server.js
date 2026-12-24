@@ -16,12 +16,18 @@ export async function ensureRegistrationProfile(user, details = {}) {
       transaction.get(grant.where("user_email", "==", email).limit(1)),
     ]);
     const existing = byId.exists ? byId : byEmail.docs[0];
-    if (existing) return { ...existing.data(), id: existing.id };
+    if (existing) {
+      // Bind the identity on a file that was imported before the account existed,
+      // so the client is recognised on their very next request.
+      if (!existing.data().auth_uid) transaction.update(existing.ref, { auth_uid: user.id });
+      return { ...existing.data(), id: existing.id, auth_uid: user.id };
+    }
     if (!grants.empty) return null;
 
     const now = new Date().toISOString();
     const data = {
       user_email: email,
+      auth_uid: user.id,
       full_name: details.full_name || user.full_name || "",
       role: "client",
       status: user.disabled ? "suspended" : "active",
@@ -29,8 +35,8 @@ export async function ensureRegistrationProfile(user, details = {}) {
       updated_date: now,
       ...details,
     };
-    // Keep the email verification check in the sign-in boundary. The CRM file
-    // itself does not bind an Auth identity or grant access.
+    // The file is bound to the Auth identity straight away. Email verification
+    // still arrives, but it is no longer a condition of signing in.
     transaction.create(profile, data);
     return { ...data, id: profile.id };
   });
